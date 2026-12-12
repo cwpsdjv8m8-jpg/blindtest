@@ -1,0 +1,6 @@
+dist/
+.dev.vars
+.wrangler/
+node_modules/
+tracks.json
+.DS_Store
