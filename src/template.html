@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>__TITLE__</title>
+<meta name="description" content="Name that __ARTIST__ song from a tiny clip: 1 second down to 0.1 second. 50 questions, all-time leaderboard.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="__SITE__/">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="Name that song from a 1-second clip, down to 0.1 s. 50 questions, all-time leaderboard.">
+<meta name="theme-color" content="#dfeaf0">
+<style>
+:root{--paper:#eef3f5;--sky:#b9d3e3;--blue:#2c5fa8;--navy:#14234f;--ink:#111;--red:#c8331e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:Helvetica,Arial,sans-serif;
+ background:
+  repeating-linear-gradient(0deg,rgba(255,255,255,.35) 0 1px,transparent 1px 4px),
+  linear-gradient(180deg,#dfeaf0 0%,var(--paper) 45%,#cfe0ea 100%);
+ background-attachment:fixed;min-height:100vh}
+.wrap{max-width:600px;margin:0 auto;padding:28px 16px 36px}
+@media(min-width:620px){h1{font-size:58px!important}.big-score{font-size:76px!important}}
+h1{margin:0;font-size:44px;line-height:.95;font-weight:700;letter-spacing:-1px;text-transform:lowercase;
+ color:#fff;-webkit-text-stroke:1.5px var(--navy);text-shadow:3px 2px 0 var(--sky)}
+.tag{display:inline-block;background:var(--ink);color:#fff;font-family:"Courier New",monospace;font-size:11px;padding:2px 6px;letter-spacing:1px;text-transform:uppercase}
+.sub{font-family:"Courier New",monospace;font-size:13px;margin:10px 0 18px;color:var(--navy)}
+.sub s{color:var(--red)}
+.panel{background:rgba(255,255,255,.82);border:1px solid var(--ink);padding:16px;position:relative}
+.panel:before{content:"";position:absolute;inset:5px -5px -5px 5px;border:1px solid var(--blue);z-index:-1}
+.mode{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--ink);padding:12px 14px;margin:0 0 10px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.mode:hover{background:var(--sky)}
+.mode b{font-size:22px;text-transform:lowercase;letter-spacing:-.5px}
+.mode span{display:block;font-family:"Courier New",monospace;font-size:12px;margin-top:4px;color:#333}
+.hud{display:flex;justify-content:space-between;font-family:"Courier New",monospace;font-size:13px;border-bottom:1px solid var(--ink);padding-bottom:8px}
+#status{text-align:center;margin:14px 0 8px;font-size:20px;color:var(--blue);min-height:24px}
+.center{text-align:center}
+button{font-family:inherit;color:var(--ink);cursor:pointer}
+button.big{background:#fff;border:1px solid var(--ink);padding:8px 18px;font-size:15px;text-transform:lowercase;letter-spacing:1px}
+button.big:hover:not(:disabled){background:var(--sky)}
+button.big.primary{background:var(--blue);color:#fff;border-color:var(--navy)}
+button.big.primary:hover:not(:disabled){background:var(--navy)}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0 4px}
+.section{margin-top:26px}
+.section .tag{margin-bottom:8px}
+.hint{font-family:"Courier New",monospace;font-size:11px;color:#556;margin-left:8px}
+#verdict{margin:4px 0 0;line-height:1.5}
+.choices{width:100%;border-collapse:separate;border-spacing:6px;margin-top:10px}
+.choices td{width:50%;padding:0}
+.choices button{width:100%;min-height:46px;background:#fff;border:1px solid var(--ink);font-size:15px;text-align:left;padding:6px 8px}
+.choices button:hover:not(:disabled){background:var(--sky)}
+.choices button:disabled{color:#666}
+.choices button.ok{background:var(--blue);color:#fff;border-color:var(--navy)}
+.choices button.ko{background:var(--red);color:#fff;text-decoration:line-through}
+.choices button.picked{background:var(--sky);border-width:2px}
+#feedback{text-align:center;min-height:40px;margin-top:6px;font-size:15px}
+#feedback .who{display:block;font-family:"Courier New",monospace;font-size:12px;color:#333}
+.big-score{font-size:64px;font-weight:700;color:#fff;-webkit-text-stroke:1.5px var(--navy);text-shadow:3px 2px 0 var(--sky);margin:6px 0}
+#recap{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+#recap td,#recap th{border-bottom:1px solid #b8c6ce;padding:4px 3px;text-align:left}
+#recap th{font-family:"Courier New",monospace;font-weight:400;text-transform:uppercase;font-size:11px}
+#recap .who{color:#555;font-size:11px}
+#recap td:nth-child(-n+3),#recap td:last-child{white-space:nowrap}
+.y{color:var(--blue)}.n{color:var(--red)}
+#recap .rp{background:#fff;border:1px solid var(--ink);font-size:11px;width:30px;height:24px;padding:0;line-height:1;margin-right:3px}
+#recap .rp:hover{background:var(--sky)}
+#recap .rp.on{background:var(--blue);color:#fff}
+#sharebox{width:100%;height:9em;font-family:"Courier New",monospace;font-size:12px;margin-top:8px}
+#best{font-family:"Courier New",monospace;font-size:12px;margin:8px 0 0}
+button.more{background:#fff;color:var(--ink);border:1px solid var(--ink);padding:2px 8px;margin:0 6px 0 0;font-family:"Courier New",monospace;font-size:11px;line-height:14px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
+button.more:hover{background:var(--sky)}
+button.more.on{background:var(--ink);color:#fff}
+#hof{margin-top:14px;border-top:1px solid var(--ink);padding-top:10px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{background:#fff;border:1px solid var(--ink);font-size:12px;padding:3px 8px;font-family:"Courier New",monospace}
+.tabs button.on{background:var(--ink);color:#fff}
+#endboard{max-height:520px}
+.rankline{font-family:"Courier New",monospace;font-size:14px;color:var(--navy);margin:8px 0 0}
+.rankline:empty{display:none}
+.rankline b{font-family:Helvetica,Arial,sans-serif;font-size:17px}
+ol.board{margin:0;padding:0;list-style:none;font-size:14px;max-height:280px;overflow-y:auto;border:1px solid #b8c6ce;background:#fff}
+ol.board li{display:flex;gap:8px;padding:4px 8px;border-bottom:1px solid #e2e9ed}
+ol.board li .r{width:2.2em;font-family:"Courier New",monospace;color:#556}
+ol.board li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol.board li .pt{font-weight:700}
+ol.board li .c{font-family:"Courier New",monospace;font-size:12px;color:#556;width:3.6em;text-align:right}
+ol.board li.me{background:var(--sky)}
+ol.board .empty{color:#667;font-style:italic}
+#save{margin:16px auto 0;max-width:380px;background:#f3f8fb;border:1px dashed var(--blue);padding:12px}
+#save p{margin:0 0 8px;font-family:"Courier New",monospace;font-size:13px;color:var(--navy)}
+#save .row{display:flex;gap:6px;justify-content:center}
+#save input{font:inherit;font-size:16px;padding:7px 8px;border:1px solid var(--ink);flex:1;min-width:0}
+#savemsg{font-family:"Courier New",monospace;font-size:12px;margin:8px 0 0;min-height:0}
+#savemsg:empty{display:none}
+footer{margin-top:22px;font-family:"Courier New",monospace;font-size:11px;color:#556}
+.hidden{display:none!important}
+#custombtn{display:block;width:100%;text-align:left;margin:0 0 10px;padding:8px 14px}
+#custom{border:1px dashed var(--ink);padding:10px 14px;margin:0 0 10px;font-family:"Courier New",monospace;font-size:13px}
+#custom label{display:flex;justify-content:space-between;align-items:center;margin:6px 0;gap:10px}
+#custom select{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--ink);background:#fff;color:var(--ink)}
+#custom input[type=checkbox]{width:18px;height:18px}
+#custom .note{color:#556;font-size:11px;margin:8px 0}
+#custom .presets{display:flex;gap:6px;align-items:center;margin:2px 0 10px}
+#custom .presets span{margin-right:auto}
+#custom .presets button{font:inherit;font-size:12px;background:#fff;border:1px solid var(--ink);padding:3px 10px;cursor:pointer;color:var(--ink)}
+#custom .cgh{margin:4px 0}
+#custom .cgh a{color:var(--blue);font-size:11px;margin-left:6px}
+#c_count{color:#556;font-size:11px}
+#c_groups{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}
+#c_groups label{display:inline-flex;margin:0;gap:4px;border:1px solid var(--ink);background:#fff;padding:3px 7px;font-size:12px;cursor:pointer;user-select:none}
+#c_groups label.on{background:var(--ink);color:#fff}
+#c_groups input{display:none}
+#down{border:2px solid var(--red);background:#fff;padding:10px 14px;margin:0 0 12px;font-family:"Courier New",monospace;font-size:13px;line-height:1.45}
+#down b{display:block;font:bold 16px Helvetica,Arial,sans-serif;color:var(--red);margin-bottom:2px}
+/* modes, coloured by difficulty: light blue (easiest) -> blue -> navy -> red (hardest) */
+.mode[data-mode]{border-left-width:10px}
+.mode.lv1{border-left-color:#8cc0e0;background:#f4f9fc}
+.mode.lv2{border-left-color:var(--blue);background:#eef3fa}
+.mode.lv3{border-left-color:var(--navy);background:#eceef5}
+.mode.lv4{border-left-color:var(--red);background:#fbefed}
+.mode.lv2 b{color:var(--blue)}
+.mode.lv3 b{color:var(--navy)}
+.mode.lv4 b{color:var(--red)}
+.mode[data-mode]:hover{background:var(--sky)}
+.mode.daily{border-width:2px;background:#fff}
+.mode.daily b{color:var(--blue)}
+.mode.daily b span{display:inline;font:inherit;margin:0;color:inherit}
+.mode.daily.done{cursor:default;background:#f3f8fb}
+.mode.daily.done b{color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>__H1__</h1>
+<p class="sub">name that song. 50 clips. 1.0 s &rarr; 0.1 s. 10 pts + up to 10 for speed.</p>
+
+<!-- HOME -->
+<div id="home" class="panel">
+<div id="down" class="hidden"><b>leaderboard back in <span class="cd"></span></b>we hit our database's daily limit. you can still play every mode, but games aren't counted until then (00:00 UTC).</div>
+<button class="mode daily" id="daily"><b>daily <span id="daynum"></span></b><span id="dayinfo">10 clips from the albums, the same for everyone. a new one every day.</span></button>
+__MODE_BUTTONS__
+<button id="custombtn" class="more">custom game &rarr;</button>
+<div id="custom" class="hidden">
+<div class="presets"><span>presets</span><button data-preset="easy">easy</button><button data-preset="hell">hell</button></div>
+<div class="cgh">songs <span id="c_count"></span> <a href="#" data-pick="albums">the albums</a> <a href="#" data-pick="all">all</a> <a href="#" data-pick="none">none</a></div>
+<div id="c_groups"></div>
+<label>clips <select id="c_n"><option>10</option><option selected>20</option><option>30</option><option>50</option><option>100</option></select></label>
+<label>choices <select id="c_k"><option>2</option><option>4</option><option>6</option><option selected>8</option><option>10</option><option>12</option></select></label>
+<label>clip length <select id="c_len"><option>0.1</option><option>0.2</option><option>0.3</option><option>0.5</option><option selected>1</option><option>2</option><option>3</option><option>5</option></select></label>
+<label>gets shorter down to 0.1 s <input type="checkbox" id="c_shrink"></label>
+<p class="note">practice mode: not ranked.</p>
+<button id="c_go" class="big primary">play</button>
+</div>
+<p id="best"></p>
+<div id="hof"><button id="hof10" class="more on" aria-pressed="true">all-time top 10</button><button id="hofmore" class="more" aria-pressed="false">top 100</button><div class="tabs" id="hoftabs" style="margin-top:8px"></div><ol class="board" id="hoflist"></ol></div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="panel hidden">
+<div class="hud"><span><b id="qn">1</b>/<span id="qtot">50</span></span><span id="dur">1.0 s</span><span>score <b id="score">0</b></span></div>
+<p id="status">&nbsp;</p>
+<div class="center"><button id="replay" class="big" disabled>&#9654; replay</button></div>
+<table class="choices" id="choices"></table>
+<div id="feedback"></div>
+</div>
+
+<!-- END -->
+<div id="end" class="panel hidden">
+<div class="center">
+<span class="tag" id="endmode">__ARTIST_LC__</span>
+<div class="big-score"><span id="final">0</span> pts</div>
+<p id="verdict"></p>
+<p id="rankline" class="rankline"></p>
+<div id="save" class="hidden"><p>you made the all-time top 100! type your name:</p>
+<div class="row"><input id="name" maxlength="16" placeholder="your name" autocomplete="off"><button id="savebtn" class="big primary">save</button></div></div>
+<p id="savemsg"></p>
+<div class="actions"><button id="share" class="big primary">share my score</button><button id="again" class="big">play again</button><button id="menu" class="big">menu</button></div>
+<textarea id="sharebox" class="hidden" readonly></textarea>
+</div>
+<div class="section"><span class="tag">your game</span><span class="hint">&#9654; the clip &middot; &#9654;+ with what comes after</span><table id="recap"></table></div>
+<div class="section" id="boardsec"><span class="tag" id="boardtitle">all-time top 100</span><ol class="board" id="endboard"></ol></div>
+</div>
+
+<footer>unofficial fan site &middot; audio previews by apple &middot; <a href="__SOURCE_URL__">make your own</a><span id="visitors"></span></footer>
+</div>
+
+<script>
+var SITE='__SITE__', TITLE=__TITLE_JS__;
+var DATA = __TRACKS__, MAIN = '__MAIN__', ALL = '__ALL__', MODE = MAIN, SONG = {}, N_ALBUMS = __N_ALBUMS__;
+DATA.studio.concat(DATA.extra).forEach(function(t){SONG[t.id]=t});
+var TOTAL = 50, CHOICES = 8;
+var ctx = null, questions = [], qi = 0, score = 0, correct = 0, answered = false, current = null, results = [];
+var BOARD = null, gameToken = null, hofMode = MAIN, myEntry = null, hofFull = false;
+var cache = {}, fails = 0;
+// database down (e.g. daily limit reached): the server sends the answers, the page checks them, nothing is counted
+var OFFLINE=false,ANS=null,SPARE=null,DOWN=false,DOWN_MSG='leaderboard down until 00:00 UTC. games still work, but aren\'t counted until then.';
+// time left until the database's daily limit resets (00:00 UTC)
+function untilReset(){var n=new Date(),ms=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n,h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60;return (h?h+' h ':'')+m+' min'}
+function showDown(){$('down').classList.toggle('hidden',!DOWN);if(DOWN)$('down').querySelector('.cd').textContent=untilReset()}
+setInterval(function(){if(DOWN){showDown();if(untilReset()==='0 min')setTimeout(function(){loadBoard()},90000)}},30000);
+
+function $(id){return document.getElementById(id)}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+var CUSTOM=null; // custom (practice) game settings, null for ranked games
+// daily game: 10 clips, 1.0 s down to 0.1 s, same songs, choices and clip moments for everyone
+var DAY_N=10,DAY=null,DAY_START=Date.parse('__DAY_START__');
+function isDay(){return MODE==='day'}
+function todayUTC(){return new Date().toISOString().slice(0,10)}
+function dayNum(d){return Math.round((Date.parse(d)-DAY_START)/86400000)+1}
+function nQ(){return CUSTOM?CUSTOM.n:isDay()?DAY_N:TOTAL}
+function showArtist(){return MODE!==MAIN&&!isDay()}
+function modeName(){return CUSTOM?'custom game':isDay()?'daily #'+(DAY?DAY.num:dayNum(todayUTC())):MODES[MODE]}
+// seeded random numbers (mulberry32 over a string hash), so the daily clips start at the same moment for everyone
+function seeded(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}var a=h>>>0;
+  return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
+function durFor(i){
+  if(isDay())return (DAY_N-i)/10;
+  if(!CUSTOM)return (10-Math.floor(i/5))/10;
+  if(!CUSTOM.shrink||CUSTOM.len<=0.1||nQ()<2)return CUSTOM.len;
+  return Math.round((CUSTOM.len-(CUSTOM.len-0.1)*i/(nQ()-1))*20)/20; // steps of 0.05 s
+}
+function fmt(d){return (Math.round(d*100)%10?d.toFixed(2):d.toFixed(1))+' s'}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+var MODES=__MODES_JS__;
+function bestKey(m){return 'bt_pts_'+m}
+function showBest(){var t=[];for(var m in MODES){var v=store(bestKey(m));if(v)t.push(MODES[m]+' '+v)}
+  $('best').textContent=t.length?'your best: '+t.join('  \u00b7  '):''}
+showBest();
+
+// ---- leaderboards (shared, stored on the server): top 10 on the home page, top 100 after a game ----
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function renderBoard(ol,list,me,of){
+  ol.innerHTML='';
+  if(!list){ol.appendChild(el('li','empty',DOWN_MSG));return}
+  if(!list.length){ol.appendChild(el('li','empty','no scores yet. be the first.'));return}
+  list.forEach(function(x,i){var li=el('li',me&&x.id===me?'me':'');
+    li.appendChild(el('span','r',(i+1)+'.'));li.appendChild(el('span','nm',x.n));
+    li.appendChild(el('span','c',(x.c!=null?x.c+'/'+(of||50):'')));li.appendChild(el('span','pt',x.s));ol.appendChild(li)});
+  var mine=ol.querySelector('.me');if(mine)mine.scrollIntoView({block:'nearest'});
+}
+function renderHof(){
+  var tabs=$('hoftabs');tabs.innerHTML='';
+  if(!MODES[hofMode])hofMode=MAIN;
+  for(var m in MODES)(function(m){var b=el('button',m===hofMode?'on':'',MODES[m]);b.onclick=function(){hofMode=m;renderHof()};tabs.appendChild(b)})(m);
+  var l=BOARD&&BOARD[hofMode];
+  renderBoard($('hoflist'),l&&(hofFull?l:l.slice(0,10)),null);
+  $('hof10').className=hofFull?'more':'more on';$('hof10').setAttribute('aria-pressed',!hofFull);
+  $('hofmore').className=hofFull?'more on':'more';$('hofmore').setAttribute('aria-pressed',hofFull);
+  $('hoflist').style.maxHeight=hofFull?'520px':'';
+}
+var boardSeq=0;
+function loadBoard(cb){
+  var n=++boardSeq;
+  fetch('/api/scores').then(function(r){if(!r.ok){if(r.status===503){DOWN=true;showDown()}throw 0}return r.json()}).then(function(b){if(n!==boardSeq)return;BOARD=b;DOWN=false;showDown();renderHof();cb&&cb()})
+    .catch(function(){renderHof();cb&&cb()});
+}
+loadBoard();
+
+// unique visitors: count this browser once (remembered locally), then show the total
+(function(){
+  var seen=store('bt_seen'),first=false;
+  if(!seen){store('bt_seen','1');first=store('bt_seen')==='1'} // only if the flag sticks, else we'd count every load
+  fetch('/api/visitors',{method:first?'POST':'GET'}).then(function(r){return r.json()}).then(function(j){
+    if(j&&j.count)$('visitors').textContent=' \u00b7 '+j.count.toLocaleString('en-US')+' unique visitor'+(j.count>1?'s':'');
+  }).catch(function(){});
+})();
+// test deployments say so in the footer (nothing is saved there)
+if(!(location.origin===SITE||location.hostname==='localhost'))$('visitors').parentNode.insertAdjacentHTML('beforeend','<b class="n"> \u00b7 test version, scores are not saved</b>');
+// end of game: the server records it and answers with its rank among all games of the mode
+function reportGame(retry){
+  if(!gameToken)return;
+  fetch('/api/played',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({token:gameToken})})
+   .then(function(r){if(r.status===503&&!retry){var g=gameToken;setTimeout(function(){if(g===gameToken)reportGame(true)},2000);return null}return r.json()}).then(function(j){
+     if(!j||!j.rank)return;
+     var pct=Math.max(1,Math.ceil(j.rank/j.total*100));if(j.total>=10)rankPct=pct;
+     $('rankline').innerHTML=j.total===1?'first game counted in '+esc(modeName())+'!':
+       'you rank <b>#'+j.rank.toLocaleString('en-US')+'</b> of '+j.total.toLocaleString('en-US')+' games played in '+esc(modeName())+(j.total>=10?' &middot; top '+pct+'%':'');
+     if(isDay())saveDay();
+     if(j.top100)$('save').className='';
+   }).catch(function(){});
+}
+function saveScore(){
+  var name=$('name').value.trim();if(!name){$('name').focus();return}
+  store('bt_name',name);$('savebtn').disabled=true;$('savemsg').textContent='saving...';
+  fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({name:name,token:gameToken})})
+   .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
+   .then(function(res){
+     if(!res.ok){$('savemsg').textContent='could not save ('+(res.j.error||'error')+')';$('savebtn').disabled=false;return}
+     boardSeq++;BOARD=res.j.board;$('save').className='hidden';
+     myEntry=res.j.id;
+     $('savemsg').textContent=res.j.rank?'saved! you are #'+res.j.rank+' all-time in '+MODES[MODE]+'.':'saved. your best score under this name stays on the board.';
+     renderBoard($('endboard'),BOARD[MODE],myEntry);
+   }).catch(function(){$('savemsg').textContent='could not save (offline?)';$('savebtn').disabled=false});
+}
+
+// Songs are kept compressed (~1 MB) and decoded only when needed; after decoding,
+// only the few seconds that are played are kept. Phones (iPhone especially) run out of
+// memory if several full decoded songs (~11 MB each) pile up.
+function withTimeout(p,ms,what){return new Promise(function(res,rej){var tm=setTimeout(function(){rej(new Error(what+' timeout'))},ms);p.then(function(v){clearTimeout(tm);res(v)},function(e){clearTimeout(tm);rej(e)})})}
+function getBytes(url){
+  return withTimeout(fetch(url).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer()}),10000,'fetch');
+}
+function fetchBytes(t){
+  if(cache[t.p])return cache[t.p];
+  var p=getBytes(t.p).catch(function(e){report('fetch',e);return getBytes(t.p)}); // one more try
+  cache[t.p]=p;p.catch(function(){delete cache[t.p]});
+  return p;
+}
+function decodeWith(c,ab){
+  return withTimeout(new Promise(function(res,rej){var r=c.decodeAudioData(ab.slice(0),res,rej);if(r&&r.catch)r.catch(rej)}),15000,'decode');
+}
+// decode with the page's audio engine; if that fails, with a fresh offline one
+function decode(ab){
+  return decodeWith(ctx,ab).catch(function(e){
+    report('decode',e);
+    var O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(!O)throw e;
+    return decodeWith(new O(2,44100,44100),ab).catch(function(e2){report('decode2',e2);throw e2});
+  });
+}
+// copy [from, from+len] of a decoded song into a small buffer of its own
+function sliceBuf(buf,from,len){
+  var sr=buf.sampleRate,a=Math.max(0,Math.floor(from*sr)),n=Math.max(1,Math.min(buf.length-a,Math.ceil(len*sr)));
+  var out=ctx.createBuffer(buf.numberOfChannels,n,sr);
+  for(var ch=0;ch<buf.numberOfChannels;ch++)out.getChannelData(ch).set(buf.getChannelData(ch).subarray(a,a+n));
+  return out;
+}
+// last resort when audio can't be decoded: play the preview file with a plain <audio> element
+var fbEl=null;
+function fallbackEl(){
+  if(!fbEl){fbEl=document.createElement('audio');fbEl.setAttribute('playsinline','');fbEl.preload='auto'}
+  return fbEl;
+}
+var elStop=null;
+function playEl(url,offset,d,onStart){
+  var el=fallbackEl(),done=false,timer=null;stopEl();
+  if(el.getAttribute('src')!==url){el.src=url;el.load()}
+  el.muted=true; // silent until it is at the right place
+  var seek=function(){if(!done)try{el.currentTime=offset}catch(e){}};
+  var onSeeked=function(){
+    if(done||Math.abs(el.currentTime-offset)>0.5)return;
+    el.removeEventListener('seeked',onSeeked);
+    el.muted=false;if(onStart)onStart();onStart=null;
+    timer=setTimeout(stopEl,d*1000+60);requestAnimationFrame(tick);
+  };
+  var tick=function(){if(done)return;if(el.currentTime>=offset+d){stopEl();return}requestAnimationFrame(tick)};
+  el.addEventListener('seeked',onSeeked);
+  if(el.readyState>=1)seek();else el.addEventListener('loadedmetadata',seek,{once:true});
+  var pr=el.play();if(pr&&pr.catch)pr.catch(function(e){report('elplay',e)});
+  var safety=setTimeout(stopEl,15000);
+  elStop=function(){done=true;clearTimeout(safety);clearTimeout(timer);el.removeEventListener('seeked',onSeeked);el.removeEventListener('loadedmetadata',seek);try{el.pause()}catch(e){}el.muted=false};
+}
+function stopEl(){if(elStop){var f=elStop;elStop=null;f()}}
+
+// anonymous error counts (kind + browser family), to find out what breaks where
+var reported={};
+function report(kind,e){
+  var m=String(e&&(e.name||e.message)||e||'').slice(0,60),k=kind+'|'+m;
+  if(reported[k])return;reported[k]=1;
+  try{fetch('/api/err',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({k:kind,m:m,q:qi})}).catch(function(){})}catch(x){}
+}
+
+function rms(data,from,to){var s=0,n=0,step=Math.max(1,Math.floor((to-from)/4000));for(var i=from;i<to;i+=step){s+=data[i]*data[i];n++}return n?Math.sqrt(s/n):0}
+
+// random position, avoiding quiet passages (silence, fades, song endings)
+function pickOffset(buf,dur,rand){
+  rand=rand||Math.random;
+  var data=buf.getChannelData(0),sr=buf.sampleRate,margin=1.5;
+  var lo=margin,hi=buf.duration-margin-dur;if(hi<=lo){lo=0;hi=Math.max(0,buf.duration-dur)}
+  var global=rms(data,Math.floor(lo*sr),Math.floor((hi+dur)*sr));
+  var best=lo,bestR=-1;
+  for(var k=0;k<60;k++){
+    var o=lo+rand()*(hi-lo),r=rms(data,Math.floor(o*sr),Math.floor((o+dur)*sr));
+    if(r>bestR){bestR=r;best=o}
+    if(r>=global*0.6&&r>0.02)return o;
+  }
+  return best;
+}
+
+// iPhone: Web Audio is muted by the silent switch unless the page plays a media element.
+// A looping silent <audio> (and audioSession 'playback' where supported) unmutes it.
+var silentEl=null;
+function unlockAudio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(!silentEl){
+    var n=800,b=new Uint8Array(44+n),v=new DataView(b.buffer);
+    function w(o,str){for(var i=0;i<str.length;i++)b[o+i]=str.charCodeAt(i)}
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+    v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+    for(var i=44;i<b.length;i++)b[i]=128;
+    silentEl=document.createElement('audio');silentEl.setAttribute('playsinline','');silentEl.loop=true;
+    silentEl.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+  }
+  var pr=silentEl.play();if(pr&&pr.catch)pr.catch(function(){});
+  if(!fbEl){var f=fallbackEl();f.src=silentEl.src;var p2=f.play();if(p2&&p2.then)p2.then(function(){f.pause()},function(){})}
+  if(ctx&&ctx.state!=='running')ctx.resume().catch(function(){});
+}
+// any tap counts as a user gesture that can wake audio up
+function inGame(){return !$('game').classList.contains('hidden')}
+function needsWake(){return ctx&&(ctx.state!=='running'||(inGame()&&silentEl&&silentEl.paused))}
+['pointerdown','touchend','keydown'].forEach(function(ev){document.addEventListener(ev,function(){if(needsWake())unlockAudio()},true)});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){if(silentEl&&!inGame())silentEl.pause();return}
+  if(ctx&&ctx.state!=='running')ctx.resume().catch(function(){});
+});
+// let the phone's own music / lock screen go once the game is over
+function releaseAudio(){if(silentEl)try{silentEl.pause()}catch(e){}}
+
+// Schedule only once the audio engine is running: if it was paused (some Android /
+// in-app browsers), a clip scheduled against the frozen clock would play muted.
+var liveSrc=null;
+function play(){
+  if(!current)return;
+  var c=current;
+  if(c.el){playEl(c.t.p,c.offset,c.dur,function(){if(!c.t0)c.t0=performance.now()});return}
+  if(!c.buf)return;
+  if(ctx.state==='running')return playNow();
+  if(c.waiting)return;c.waiting=true;
+  ctx.resume().then(function(){c.waiting=false;if(ctx.state==='running'&&current===c)playNow()}).catch(function(){c.waiting=false});
+}
+function playNow(){
+  if(!current.t0)current.t0=performance.now();
+  if(liveSrc)try{liveSrc.stop()}catch(e){}
+  liveSrc=playBuf(current.buf,0,current.dur);
+}
+function playBuf(buf,offset,d){
+  var src=ctx.createBufferSource(),g=ctx.createGain(),t0=ctx.currentTime+0.03,f=Math.min(0.01,d/5);
+  src.buffer=buf;src.connect(g);g.connect(ctx.destination);
+  src.onended=function(){try{src.disconnect();g.disconnect()}catch(e){}};
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(1,t0+f);g.gain.setValueAtTime(1,t0+d-f);g.gain.linearRampToValueAtTime(0,t0+d);
+  src.start(t0,offset,d+0.01);
+  return src;
+}
+// short soft sine tones: up for a right answer, down for a wrong one, a little phrase at the end
+function tone(f,start,len){
+  if(!ctx||ctx.state!=='running')return;
+  try{
+    var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+0.02+start;
+    o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.18,t+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+    o.onended=function(){try{o.disconnect();g.disconnect()}catch(e){}};
+    o.start(t);o.stop(t+len+0.05);
+  }catch(e){}
+}
+function chime(ok){if(ok){tone(659.25,0,0.22);tone(987.77,0.11,0.35)}else{tone(329.63,0,0.25);tone(261.63,0.14,0.4)}}
+function finishChime(){tone(523.25,0,0.3);tone(659.25,0.14,0.3);tone(783.99,0.28,0.3);tone(1046.5,0.42,0.9)}
+// recap: replay the exact clip of question i, or the clip + what follows (for context).
+// The preview is downloaded again, then released. Starting a new one stops the previous;
+// clicking the playing button again stops it.
+var CONTEXT_SECS=8,recapSrc=null,recapBtn=null,recapTimer=null;
+function stopRecap(){
+  if(recapSrc){try{recapSrc.stop()}catch(e){}recapSrc=null}
+  stopEl();
+  if(recapBtn){recapBtn.className='rp'}recapBtn=null;clearTimeout(recapTimer);
+}
+function replayClip(i,btn,long){
+  var x=results[i];if(!x)return;
+  if(recapBtn===btn){stopRecap();return}
+  stopRecap();unlockAudio();recapBtn=btn;btn.className='rp on';
+  var d=long?CONTEXT_SECS:x.d,end=function(){recapTimer=setTimeout(function(){if(recapBtn===btn){recapSrc=null;btn.className='rp';recapBtn=null}},d*1000+300)};
+  var viaEl=function(){if(recapBtn!==btn)return;playEl(x.t.p,x.o,d);end()};
+  if(x.el)return viaEl();
+  fetchBytes(x.t).then(function(ab){delete cache[x.t.p];if(recapBtn!==btn)throw 0;return decode(ab)}).then(function(full){
+    if(recapBtn!==btn)return;
+    var buf=sliceBuf(full,x.o,d);full=null;d=Math.min(d,buf.duration);
+    var go=function(){if(recapBtn!==btn)return;recapSrc=playBuf(buf,0,d);end()};
+    ctx.state==='running'?go():ctx.resume().then(go,viaEl);
+  }).catch(viaEl);
+}
+
+// share: a Wordle-style summary, via the phone's share sheet or the clipboard
+// e.g. "<artist> blind test · 712 pts · top 8%" / "best: named Reckoner from a 0.1 s clip" / link.
+// best = the right answer on the shortest clip (fastest answer if several).
+var rankPct=null;
+function shareText(){
+  if(isDay())return TITLE+' \u00b7 daily #'+DAY.num+' \u00b7 '+correct+'/'+results.length+' \u00b7 '+score+' pts'+(rankPct?' \u00b7 top '+rankPct+'%':'')+'\n'+
+    results.map(function(x){return x.ok?'\ud83d\udfe6':'\u2b1c'}).join('')+'\n'+SITE;
+  var best=null;
+  results.forEach(function(x){if(x.ok&&(!best||x.d<best.d-1e-9||(Math.abs(x.d-best.d)<1e-9&&x.s<best.s)))best=x});
+  return TITLE+' \u00b7 '+score+' pts'+(rankPct?' \u00b7 top '+rankPct+'%':'')+'\n'+
+    (best?'best: named '+best.t.t+' from a '+fmt(best.d)+' clip\n':'')+SITE;
+}
+function shareScore(){
+  var text=shareText(),b=$('share');
+  function copied(){b.textContent='copied!';setTimeout(function(){b.textContent='share my score'},2000)}
+  function fallback(){var t=$('sharebox');t.value=text;t.className='';t.focus();t.select();b.textContent='copy the text below'}
+  if(navigator.share&&window.matchMedia&&matchMedia('(pointer:coarse)').matches){
+    navigator.share({text:text}).catch(function(e){if(e&&e.name!=='AbortError')fallback()});return;
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(copied,fallback);else fallback();
+}
+
+// The server picks the songs and checks the answers; the page only gets each clip's audio
+// address and the 8 titles to choose from, and learns the right title after answering.
+function api(path,body){
+  return withTimeout(fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||('http '+r.status));e.status=r.status;throw e}return j})}),10000,'api');
+}
+function toHome(){qi=-1;current=null;stopEl();releaseAudio();$('game').className='panel hidden';$('end').className='panel hidden';$('home').className='panel';showBest();showDaily();hofMode=CUSTOM||isDay()?hofMode:MODE;loadBoard()}
+function stuck(msg,retry){
+  $('status').innerHTML='<span class="n">'+msg+'</span> <button id="retry">try again</button> <button id="quit">menu</button>';
+  $('retry').onclick=function(){fails=0;unlockAudio();retry()};
+  $('quit').onclick=function(){fails=0;toHome()};
+}
+var gameSeq=0;
+function startGame(mode,custom){
+  stopRecap();
+  if(custom!==undefined)CUSTOM=custom;
+  if(mode)MODE=mode;
+  if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;ctx=new AC()}
+  unlockAudio();
+  var g=++gameSeq;
+  questions=[];qi=0;score=0;correct=0;results=[];gameToken=null;fails=0;current=null;answered=true;
+  $('home').className='panel hidden';$('end').className='panel hidden';$('game').className='panel';
+  $('qn').textContent=1;$('score').textContent=0;$('dur').textContent=fmt(durFor(0));$('feedback').innerHTML='';$('choices').innerHTML='';$('replay').disabled=true;
+  $('status').innerHTML='<i>loading...</i>';
+  $('qtot').textContent=nQ();
+  api('/api/start',CUSTOM?{mode:MODE,custom:{n:CUSTOM.n,k:CUSTOM.k,groups:CUSTOM.groups}}:{mode:MODE}).then(function(j){
+    if(g!==gameSeq)return;
+    if(isDay())DAY={d:j.day,num:j.num};
+    OFFLINE=!!j.offline;ANS=j.a||null;SPARE=j.spare?{q:j.spare,a:j.sa}:null;
+    gameToken=j.token||null;questions=j.qs;if(CUSTOM)CUSTOM.n=questions.length;$('qtot').textContent=questions.length;showQuestion();
+  }).catch(function(e){if(g!==gameSeq)return;report('start',e);stuck('can\'t reach the server.',function(){startGame()})});
+}
+
+function showQuestion(){
+  answered=false;var t=questions[qi],d=durFor(qi);
+  $('qn').textContent=qi+1;$('score').textContent=score;$('dur').textContent=fmt(d);
+  $('feedback').innerHTML='';$('replay').disabled=true;
+  $('status').innerHTML='<i>loading...</i>';
+  var html='';
+  for(var i=0;i<t.c.length;i+=2){html+='<tr>';for(var j=i;j<i+2&&j<t.c.length;j++){var x=SONG[t.c[j]];html+='<td><button data-id="'+t.c[j]+'" disabled>'+(j+1)+'. '+esc(x?x.t:'?')+'</button></td>'}html+='</tr>'}
+  $('choices').innerHTML=html;
+  var btns=$('choices').getElementsByTagName('button');
+  for(var b=0;b<btns.length;b++)btns[b].onclick=function(){answer(this)};
+  var myQ=qi,g=gameSeq;
+  var mine=function(){return myQ===qi&&g===gameSeq};
+  var ready=function(c){
+    if(!mine())return;
+    current=c;fails=0;
+    $('status').innerHTML='&#9835;';
+    $('replay').disabled=false;
+    for(var b=0;b<btns.length;b++)btns[b].disabled=false;
+    play();
+    if(qi+1<questions.length)fetchBytes(questions[qi+1]).catch(function(){});
+  };
+  fetchBytes(t).then(function(ab){
+    if(!mine())return;
+    return decode(ab).then(function(full){
+      if(!mine())return;
+      var o=pickOffset(full,d,isDay()?seeded(DAY.d+':'+t.p):null),buf=sliceBuf(full,o,d+0.05);full=null;
+      ready({t:t,buf:buf,dur:d,offset:o});
+    },function(){
+      // can't decode on this device: play the file directly instead
+      ready({t:t,el:true,dur:d,offset:3+(isDay()?seeded(DAY.d+':'+t.p)():Math.random())*Math.max(0,24-d)});
+    });
+  }).catch(function(e){
+    if(!mine())return;
+    report('load',e);
+    if(++fails>=3)return stuck('can\'t load the audio.',showQuestion); // several in a row: let the player retry
+    // clip unavailable: the server swaps in another song (offline: one of the spare songs it sent)
+    if(OFFLINE){if(!SPARE||!SPARE.q.length)return stuck('can\'t load the audio.',showQuestion);questions[qi]=SPARE.q.shift();ANS[qi]=SPARE.a.shift();return showQuestion()}
+    api('/api/swap',{token:gameToken,n:qi}).then(function(q){if(mine()){questions[qi]=q;showQuestion()}})
+      .catch(function(e2){if(mine()){report('swap',e2);stuck('can\'t load the audio.',showQuestion)}});
+  });
+}
+
+function answer(btn){
+  if(answered||!current)return;answered=true;
+  var c=current,myQ=qi,g=gameSeq,choice=+btn.getAttribute('data-id');
+  var btns=$('choices').getElementsByTagName('button');
+  for(var b=0;b<btns.length;b++)btns[b].disabled=true;
+  btn.className='picked';
+  var secs=c.t0?(performance.now()-c.t0)/1000:10; // no sound yet: no speed bonus
+  var send=function(tries){
+    (OFFLINE?Promise.resolve(localAnswer(myQ,choice,secs)):api('/api/answer',{token:gameToken,n:myQ,choice:choice,ms:Math.round(secs*1000)})).then(function(r){
+      if(myQ!==qi||g!==gameSeq)return;
+      if(r.retry){
+        btn.className='ko';chime(false);
+        $('feedback').innerHTML='<b class="n">&#10008;</b> '+r.left+' guess'+(r.left>1?'es':'')+' left';
+        for(var b=0;b<btns.length;b++)btns[b].disabled=btns[b].className==='ko';
+        answered=false;return;
+      }
+      var ok=r.id===choice,t=SONG[r.id]||{t:'?',r:''};
+      for(var b=0;b<btns.length;b++)if(+btns[b].getAttribute('data-id')===r.id)btns[b].className='ok';
+      if(!ok)btn.className='ko';
+      score=r.score;correct=r.correct;$('score').textContent=score;chime(ok);
+      results.push({t:{t:t.t,r:t.r,p:r.p},ok:ok,d:c.dur,o:c.offset,p:r.pts,s:secs,el:!!c.el});
+      $('feedback').innerHTML=(ok?'<b class="y">&#10004; +'+r.pts+'</b> <span class="who" style="display:inline">'+(c.t0?secs.toFixed(1)+' s':'')+'</span>':'<b class="n">&#10008;</b> '+esc(t.t))+(showArtist()?'<span class="who">'+esc(t.r)+'</span>':'');
+      setTimeout(function(){if(answered&&qi===myQ&&g===gameSeq&&!$('game').classList.contains('hidden'))next()},1000);
+    }).catch(function(e){
+      if(myQ!==qi||g!==gameSeq)return;
+      if(tries<2&&!e.status)return setTimeout(function(){send(tries+1)},1000); // network hiccup: same answer again
+      report('answer',e);
+      stuck('connection lost.',function(){send(0)});
+    });
+  };
+  send(0);
+}
+
+// same scoring as the server: 10 pts + up to 10 for speed
+function localAnswer(n,choice,secs){
+  var ok=choice===ANS[n],ms=Math.max(Math.round(secs*1000),250),pts=ok?10+Math.round(10*Math.max(0,1-ms/10000)):0;
+  return {id:ANS[n],p:questions[n].p,pts:pts,score:score+pts,correct:correct+(ok?1:0)};
+}
+function next(){
+  if(!answered)return;
+  delete cache[questions[qi].p];current=null;stopEl();
+  qi++;if(qi<questions.length)showQuestion();else endGame();
+}
+
+function endGame(){
+  finishChime();
+  setTimeout(function(){if(!inGame())releaseAudio()},1600); // after the end phrase (iPhone mutes it once released)
+  $('game').className='panel hidden';$('end').className='panel';
+  $('final').textContent=score;
+  var c=Math.round(correct*50/Math.max(1,results.length)),v=c>=45?'&#9733;&#9733;&#9733;&#9733;&#9733; Legend!':
+        c>=35?'&#9733;&#9733;&#9733;&#9733; Hardcore fan':
+        c>=25?'&#9733;&#9733;&#9733; True fan':
+        c>=15?'&#9733;&#9733; Not bad':
+        '&#9733; Keep listening...';
+  $('verdict').innerHTML='<b>'+correct+'/'+results.length+'</b> correct'+(CUSTOM?'':' &middot; '+v);
+  ['rankline','share','boardsec'].forEach(function(id){$(id).classList.toggle('hidden',!!CUSTOM)});
+  $('endmode').textContent=modeName();
+  $('again').classList.toggle('hidden',isDay()); // one daily a day
+  if(CUSTOM){$('save').className='hidden';$('savemsg').textContent='';$('sharebox').className='hidden';renderRecap();return}
+  $('boardsec').classList.toggle('hidden',isDay()); // daily: rank only, no named board
+  $('boardtitle').textContent='all-time top 100 \u00b7 '+MODES[MODE];
+  if(isDay())saveDay();
+  else{var best=parseInt(store(bestKey(MODE))||'0',10);if(score>best){store(bestKey(MODE),String(score));$('verdict').innerHTML+='<br><b class="n">new high score</b>'}}
+  myEntry=null;rankPct=null;$('savemsg').textContent='';$('rankline').textContent=OFFLINE?'not counted: the leaderboard is back in '+untilReset()+'.':'';$('savebtn').disabled=false;$('name').value=store('bt_name')||'';
+  $('save').className='hidden';
+  if(!isDay()){renderBoard($('endboard'),BOARD&&BOARD[MODE],null);loadBoard(function(){renderBoard($('endboard'),BOARD&&BOARD[MODE],myEntry)})}
+  if(OFFLINE)$('boardsec').classList.add('hidden');else reportGame();
+  $('sharebox').className='hidden';$('share').textContent='share my score';
+  renderRecap();
+}
+function renderRecap(){
+  var h='<tr><th></th><th>#</th><th>clip</th><th>song</th><th>pts</th></tr>';
+  results.forEach(function(x,i){h+='<tr><td><button class="rp" data-i="'+i+'" title="replay the clip">&#9654;</button><button class="rp" data-i="'+i+'" data-long="1" title="clip + what comes after">&#9654;+</button></td><td>'+(i+1)+'</td><td>'+fmt(x.d)+'</td><td>'+esc(x.t.t)+(showArtist()?' <span class="who">'+esc(x.t.r)+'</span>':'')+'</td><td class="'+(x.ok?'y':'n')+'">'+(x.ok?'+'+x.p:'&#10008;')+'</td></tr>'});
+  $('recap').innerHTML=h;liveSrc=null;
+  [].forEach.call($('recap').querySelectorAll('.rp'),function(b){b.onclick=function(){replayClip(+b.getAttribute('data-i'),b,!!b.getAttribute('data-long'))}});
+}
+
+[].forEach.call(document.querySelectorAll('.mode[data-mode]'),function(b){b.onclick=function(){startGame(b.getAttribute('data-mode'),null)}});
+// daily: played once per day on this device (remembered locally), then shows the result until the next one
+function saveDay(){store('bt_day',JSON.stringify({d:DAY.d,num:DAY.num,s:score,c:correct,n:results.length,ok:results.map(function(x){return x.ok?1:0}),pct:rankPct}))}
+function doneToday(){try{var x=JSON.parse(store('bt_day')||'null');return x&&x.d===todayUTC()?x:null}catch(e){return null}}
+function showDaily(){
+  var x=doneToday(),b=$('daily');$('daynum').textContent='#'+dayNum(todayUTC());
+  b.classList.toggle('done',!!x);
+  if(!x){$('dayinfo').textContent='10 clips from the albums, the same for everyone. a new one every day.';return}
+  var ms=Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),new Date().getUTCDate()+1)-Date.now(),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60;
+  $('dayinfo').textContent='done: '+x.c+'/'+x.n+' \u00b7 '+x.s+' pts \u00b7 next one in '+(h?h+' h ':'')+m+' min';
+}
+showDaily();
+$('daily').onclick=function(){if(!doneToday())startGame('day',null)};
+// custom game settings, remembered on this device
+(function(){
+  var count={},box=$('c_groups'),saved={};
+  DATA.studio.concat(DATA.extra).forEach(function(t){count[t.g]=(count[t.g]||0)+1});
+  DATA.groups.forEach(function(g,i){
+    var l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=g;
+    l.appendChild(c);l.appendChild(document.createTextNode(i<N_ALBUMS?g.toLowerCase():g));l.title=count[g]+' songs';
+    c.onchange=update;box.appendChild(l);
+  });
+  var boxes=[].slice.call(box.getElementsByTagName('input'));
+  function picked(){return boxes.filter(function(c){return c.checked}).map(function(c){return c.value})}
+  function update(){
+    var n=0;boxes.forEach(function(c){c.parentNode.className=c.checked?'on':'';if(c.checked)n+=count[c.value]});
+    $('c_count').textContent='· '+n+' songs';$('c_go').disabled=n<4;
+  }
+  function pick(which){boxes.forEach(function(c,i){c.checked=which==='all'||(which==='albums'&&i<N_ALBUMS)});update()}
+  [].forEach.call(document.querySelectorAll('#custom [data-pick]'),function(a){a.onclick=function(e){e.preventDefault();pick(a.getAttribute('data-pick'))}});
+  var PRESETS={easy:{c_n:'20',c_k:'4',c_len:'3',shrink:false},hell:{c_n:'20',c_k:'12',c_len:'0.1',shrink:false}};
+  [].forEach.call(document.querySelectorAll('#custom [data-preset]'),function(b){b.onclick=function(){
+    var p=PRESETS[b.getAttribute('data-preset')];['c_n','c_k','c_len'].forEach(function(id){$(id).value=p[id]});$('c_shrink').checked=p.shrink}});
+  try{saved=JSON.parse(store('bt_custom')||'{}')||{}}catch(e){}
+  ['c_n','c_k','c_len'].forEach(function(id){if(saved[id]!=null)$(id).value=saved[id]});$('c_shrink').checked=!!saved.c_shrink;
+  if(saved.groups){boxes.forEach(function(c){c.checked=saved.groups.indexOf(c.value)>=0});update()}else pick('albums');
+  $('custombtn').onclick=function(){var h=$('custom').classList.toggle('hidden');$('custombtn').innerHTML=h?'custom game &rarr;':'custom game &darr;'};
+  $('c_go').onclick=function(){
+    var v={c_n:$('c_n').value,c_k:$('c_k').value,c_len:$('c_len').value,c_shrink:$('c_shrink').checked,groups:picked()};
+    if(!v.groups.length)return;store('bt_custom',JSON.stringify(v));
+    startGame(ALL,{n:+v.c_n,k:+v.c_k,len:+v.c_len,shrink:v.c_shrink,groups:v.groups});
+  };
+})();
+$('again').onclick=function(){startGame()};
+$('menu').onclick=function(){stopRecap();toHome()};
+$('savebtn').onclick=saveScore;
+$('hofmore').onclick=function(){hofFull=true;renderHof()};
+$('hof10').onclick=function(){hofFull=false;renderHof();$('hof').scrollIntoView({block:'nearest'})};
+$('share').onclick=shareScore;
+$('name').addEventListener('keydown',function(e){if(e.key==='Enter')saveScore()});
+$('replay').onclick=function(){unlockAudio();play()};
+document.addEventListener('keydown',function(e){
+  if($('game').classList.contains('hidden'))return;
+  if(e.key===' '){e.preventDefault();if(!answered)play()}
+  else if(/^[1-8]$/.test(e.key)&&!answered){var b=$('choices').getElementsByTagName('button')[+e.key-1];if(b&&!b.disabled)answer(b)}
+});
+</script>
+</body>
+</html>

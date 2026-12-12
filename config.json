@@ -1,0 +1,30 @@
+{
+  "artist": "Daft Punk",
+  "title": "daft punk blind test",
+  "site": "https://daftpunk-blindtest.pages.dev",
+  "source_url": "https://github.com/cwpsdjv8m8-jpg/blindtest",
+  "daily_start": "2026-12-12",
+  "itunes_artist_id": null,
+  "itunes_country": "us",
+  "albums": [
+    "Homework",
+    "Discovery",
+    "Human After All",
+    "Random Access Memories"
+  ],
+  "modes": [
+    {
+      "key": "albums",
+      "name": "daft punk",
+      "desc": "the studio albums",
+      "pool": "albums"
+    },
+    {
+      "key": "all",
+      "name": "extended",
+      "desc": "+ singles, b-sides & rarities",
+      "pool": "all",
+      "level": 4
+    }
+  ]
+}

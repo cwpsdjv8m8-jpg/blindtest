@@ -1,0 +1,7 @@
+{
+  // Cloudflare Pages project. Replace the name and database_id with yours (see README).
+  "name": "my-blindtest",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "my-blindtest", "database_id": "REPLACE-WITH-YOUR-DATABASE-ID" }]
+}
