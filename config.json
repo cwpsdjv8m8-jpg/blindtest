@@ -6,6 +6,13 @@
   "daily_start": "2026-12-12",
   "itunes_artist_id": null,
   "itunes_country": "us",
+  "levels": [
+    "Something About Us",
+    "Around the World",
+    "Get Lucky",
+    "Digital Love",
+    "Harder, Better, Faster, Stronger"
+  ],
   "albums": [
     "Homework",
     "Discovery",

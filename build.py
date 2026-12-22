@@ -23,11 +23,15 @@ def pool(m):
     ids = [x['id'] for x in data['studio']]
     return ids + [x['id'] for x in data['extra']] if m['pool'] == 'all' else ids
 
+# shown with the result, from the lowest to the highest
+LEVELS = cfg.get('levels') or ['keep listening', 'not bad', 'true fan', 'hardcore fan', 'nothing gets past you']
+assert len(LEVELS) == 5, '"levels" needs exactly 5 texts'
+
 artist = cfg['artist']
 title = cfg.get('title') or f'{artist.lower()} blind test'
 esc = html.escape
 buttons = '\n'.join(
-    f'<button class="mode lv{min(4, m.get("level", i + 1))}" data-mode="{esc(m["key"])}"><b>{esc(m["name"])}</b>'
+    f'<button class="mode lv{min(4, m.get("level", i + 1))}" data-mode="{esc(m["key"])}"><b>{esc(m["name"])}</b><i class="pb"></i>'
     f'<span>{esc(m["desc"])} &middot; {len(pool(m))} songs</span></button>'
     for i, m in enumerate(modes))
 
@@ -41,7 +45,9 @@ for k, v in {
     '__TRACKS__': dumps(page),
     '__MODE_BUTTONS__': buttons,
     '__MODES_JS__': dumps({m['key']: m['name'] for m in modes}),
+    '__CLIPS_JS__': dumps({m['key']: min(50, len(pool(m))) for m in modes}),
     '__TITLE_JS__': dumps(title),
+    '__LEVELS_JS__': dumps(LEVELS),
     '__MAIN__': modes[0]['key'],
     '__ALL__': modes[-1]['key'],
     '__N_ALBUMS__': str(len([g for g in GROUPS if g != OTHER])),

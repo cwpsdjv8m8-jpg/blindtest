@@ -14,9 +14,18 @@ const ERR_KINDS = ['fetch', 'decode', 'decode2', 'load', 'elplay', 'start', 'swa
 const TOP = 100;
 const MIN_GAME_MS = 60 * 1000;      // 50 questions can't honestly be played faster
 const MAX_GAME_MS = 3 * 3600 * 1000;
+// The page gets one question at a time, and the server knows when it handed each one out. The answer time
+// counted is the one the page measured, but never less than the time since the hand-out minus SLACK_MS
+// (showing the result for 1 s, loading and decoding the clip). The first clip gets twice that.
+const SLACK_MS = 4000;
+const MAX_SWAPS = 3;                // clips that failed to load and were replaced, per game
+const MAX_ERR_ROWS = 300;           // different error lines kept per day
+const MAX_CODE_TRIES = 5;           // wrong name codes per finished game
 // daily: 10 clips from the albums, 1.0 s down to 0.1 s, the same songs and choices for everyone
 // that day (UTC). Picked from a secret-keyed seed, so nobody can know them in advance.
 const DAY_N = 10, DAY_MIN_MS = 15 * 1000, DAY_START = '__DAY_START__';
+// fewer clips when the pool is smaller than a full game
+const totalOf = m => isDay(m) ? Math.min(DAY_N, SONGS.pools[MAIN].length) : Math.min(TOTAL, SONGS.pools[m].length);
 const isDay = m => /^d:\d{4}-\d{2}-\d{2}$/.test(m);
 const dayNum = d => Math.round((Date.parse(d) - Date.parse(DAY_START)) / 86400000) + 1;
 
@@ -35,8 +44,25 @@ async function hmac(secret, msg) {
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// optional country of a named score: ISO 3166 code, shown as a flag. Chosen by the player, never guessed.
+const COUNTRIES = new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' '));
+const cleanCC = s => { s = String(s || '').toUpperCase(); return COUNTRIES.has(s) ? s : null; };
+
+// Letters of other alphabets that look like Latin ones: a name made only of them, or mixing them with
+// Latin letters, is written in Latin, so a look-alike of somebody's name ends up being the same name.
+const LOOKALIKE = Object.fromEntries([...'аaеeоoрpсcуyхxіiјjѕsһhԁdԛqԝwАAВBЕEКKМMНHОOРPСCТTХXІIЈJЅSУYοoνvιiρpΑAΒBΕEΖZΗHΙIΚKΜMΝNΟOΡPΤTΥYΧX'].reduce((a, c, i, all) => i % 2 ? a : [...a, [c, all[i + 1]]], []));
+const OTHER_ALPHABET = /[\u0370-\u03ff\u0400-\u052f]/;
 function cleanName(s) {
-  s = String(s || '').normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
+  s = String(s || '').slice(0, 400).normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '')
+    .replace(/[\u115f\u1160\u3164\uffa0\u2800\u034f\u17b4\u17b5]/g, '') // blank "letters"
+    // invisible format characters (zero-width, text direction...), except what emoji are built with
+    .replace(/\p{Cf}/gu, ch => { const c = ch.codePointAt(0); return c === 0x200d || (c >= 0xe0020 && c <= 0xe007f) ? ch : ''; })
+    .replace(/(?<!\p{Extended_Pictographic}\ufe0f?|\p{Emoji_Modifier})\u200d/gu, '')
+    .replace(/(?<!\u{1f3f4}[\u{e0020}-\u{e007f}]*)[\u{e0020}-\u{e007f}]/gu, '')
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/^\p{M}+/u, '') // no piles of accents
+    .replace(/\s+/g, ' ').trim();
+  const latin = s.replace(new RegExp(OTHER_ALPHABET.source, 'g'), ch => LOOKALIKE[ch] || ch);
+  if (!OTHER_ALPHABET.test(latin) || /[a-z]/i.test(s)) s = latin;
   return Array.from(s).slice(0, 16).join('').trim() || 'anonymous'; // whole characters (emoji-safe)
 }
 
@@ -44,14 +70,17 @@ function cleanName(s) {
 // in meta, so loading the page reads one row. (Computing it on every load read ~1000 rows each time.)
 async function computeBoard(env) {
   const rows = await env.DB.batch(MODES.map(m =>
-    env.DB.prepare('SELECT id, name AS n, score AS s, correct AS c, d FROM scores WHERE mode = ? ORDER BY score DESC, id').bind(m)));
+    env.DB.prepare('SELECT id, name AS n, score AS s, correct AS c, d, cc, dev FROM scores WHERE mode = ? ORDER BY score DESC, id').bind(m)));
   const out = {};
   MODES.forEach((m, i) => {
-    const seen = new Set(), list = [];
+    // one place per name, and one per device: a player who saves under several names keeps only their best
+    const seen = new Set(), devs = new Set(), list = [];
     for (const e of rows[i].results) {
-      const k = e.n.toLowerCase();
-      if (seen.has(k)) continue;
-      seen.add(k); list.push(e);
+      if (!e.cc) delete e.cc; // no country: keep the board small
+      const k = e.n.toLowerCase(), dv = e.dev;
+      delete e.dev; // never sent to pages
+      if (seen.has(k) || (dv && devs.has(dv))) continue;
+      seen.add(k); if (dv) devs.add(dv); list.push(e);
       if (list.length === TOP) break;
     }
     out[m] = list;
@@ -90,7 +119,8 @@ function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-const dayRand = async (env, d, salt) => rng(parseInt((await hmac(env.SCORE_SECRET, `day:${d}:${salt}`)).slice(0, 8), 16));
+const seedRand = async (env, msg) => rng(parseInt((await hmac(env.SCORE_SECRET, msg)).slice(0, 8), 16));
+const dayRand = (env, d, salt) => seedRand(env, `day:${d}:${salt}`);
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 function shuffle(a, r = Math.random) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // the right song + 7 others with different titles, shuffled
@@ -115,6 +145,21 @@ function customOpts(c) {
   const int = (v, lo, hi, dflt) => Math.min(hi, Math.max(lo, Number.isInteger(v) ? v : dflt));
   return { groups, n: int(c.n, 1, Math.min(100, pool.length), 20), k: int(c.k, 2, Math.min(12, pool.length), 8), tries: 1 };
 }
+// the daily game: its songs and their choices, the same for everyone
+async function dayQuestions(env, d) {
+  const r = await dayRand(env, d, 'q'), pool = SONGS.pools[MAIN], qs = shuffle(pool, r).slice(0, DAY_N);
+  return { pool, qs, out: qs.map(x => question(pool, x, CHOICES, r)) };
+}
+// Question i of a game, as sent to the page. Its choices are always the same for a given game and song
+// (asking twice must not give two lists whose only common title is the answer).
+async function questionOf(env, g, i) {
+  const pool = poolOf(g), id = g.qs[i], k = g.opts ? g.opts.k : CHOICES;
+  if (isDay(g.mode)) {
+    const d = g.mode.slice(2), dq = await dayQuestions(env, d);
+    return dq.qs[i] === id ? dq.out[i] : question(pool, id, k, await dayRand(env, d, `c${id}`)); // a replaced clip
+  }
+  return question(pool, id, k, await seedRand(env, `c:${g.id}:${id}`));
+}
 const poolOf = g => g.opts && g.opts.groups ? groupPool(g.opts.groups) : SONGS.pools[isDay(g.mode) ? MAIN : g.mode];
 // writes still work when the daily read limit is reached, but every answer needs a read: check one first
 const canRead = env => env.DB.prepare("SELECT v FROM meta WHERE k = 'visitors'").first();
@@ -132,10 +177,11 @@ async function loadGame(env, token, needMin) {
   const g = await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(t.id).first();
   if (!g) return { error: json({ error: 'unknown game' }, 404) };
   g.qs = JSON.parse(g.qs); g.res = JSON.parse(g.res); g.opts = g.opts ? JSON.parse(g.opts) : null;
-  g.total = g.opts ? g.opts.n : isDay(g.mode) ? DAY_N : TOTAL;
-  const min = env.MIN_GAME_MS != null ? Number(env.MIN_GAME_MS) : isDay(g.mode) ? DAY_MIN_MS : MIN_GAME_MS; // overridable for local tests
-  if (needMin && t.age < min) return { error: json({ error: 'expired' }, 403) };
-  return { g };
+  g.total = g.opts ? g.opts.n : totalOf(g.mode);
+  const min = env.MIN_GAME_MS != null ? Number(env.MIN_GAME_MS) : isDay(g.mode) ? DAY_MIN_MS : MIN_GAME_MS * totalOf(g.mode) / TOTAL; // overridable for local tests
+  const fast = t.age < min;
+  if (needMin && fast) return { error: json({ error: 'expired' }, 403) };
+  return { g, fast };
 }
 
 export default {
@@ -151,23 +197,25 @@ async function handle(request, env) {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     // test deployments (any other address) can play, and read the leaderboard, but never write to it
     const live = url.origin === SITE || url.hostname === 'localhost';
-    if (!live && request.method !== 'GET' && !['/api/start', '/api/answer', '/api/swap'].includes(url.pathname))
+    // pages of other sites can't post here from their visitors' browsers
+    const origin = request.headers.get('origin');
+    if (origin && request.method !== 'GET' && origin !== url.origin) return json({ error: 'bad origin' }, 403);
+    if (!live && request.method !== 'GET' && !['/api/start', '/api/answer', '/api/swap', '/api/next', '/api/played'].includes(url.pathname))
       return json({ error: 'test version: nothing is saved' }, 403);
 
-    // new game: the server picks the 50 songs and only tells the page where the audio is and
-    // the 8 titles to choose from. The right answers stay on the server, which also keeps the score.
+    // new game: the server picks the 50 songs and tells the page, one clip at a time, where the audio is
+    // and the 8 titles to choose from. The right answers stay on the server, which also keeps the score.
     if (url.pathname === '/api/start' && request.method === 'POST') {
       const body = await readJson(request);
       const mode = body && body.mode;
       if (!MODES.includes(mode) && mode !== 'day') return json({ error: 'bad mode' }, 400);
       const id = crypto.randomUUID(), ts = Date.now();
       if (mode === 'day') {
-        const d = today(), r = await dayRand(env, d, 'q'), pool = SONGS.pools[MAIN];
-        const qs = shuffle(pool, r).slice(0, DAY_N), out = qs.map(x => question(pool, x, CHOICES, r));
+        const d = today(), { pool, qs, out } = await dayQuestions(env, d);
         try { await canRead(env); await env.DB.prepare('INSERT INTO games (id, mode, qs, res, last, started) VALUES (?, ?, ?, ?, ?, ?)')
           .bind(id, `d:${d}`, JSON.stringify(qs), '[]', ts, ts).run(); }
         catch { return offline(pool, qs, CHOICES, await dayRand(env, d, 'q'), { day: d, num: dayNum(d) }); }
-        return json({ token: `${id}.${ts}.${await hmac(env.SCORE_SECRET, `${id}.${ts}`)}`, qs: out, day: d, num: dayNum(d) });
+        return json({ token: `${id}.${ts}.${await hmac(env.SCORE_SECRET, `${id}.${ts}`)}`, qs: [out[0]], total: qs.length, day: d, num: dayNum(d) });
       }
       const opts = customOpts(body.custom);
       if (opts && opts.error) return json({ error: opts.error }, 400);
@@ -178,7 +226,7 @@ async function handle(request, env) {
       catch { return offline(pool, qs, opts ? opts.k : CHOICES, Math.random, {}); }
       if (Math.random() < 0.02) // tidy up games abandoned more than a day ago
         await env.DB.prepare('DELETE FROM games WHERE started < ? AND counted = 0').bind(ts - 86400000).run().catch(() => {});
-      return json({ token: `${id}.${ts}.${await hmac(env.SCORE_SECRET, `${id}.${ts}`)}`, qs: qs.map(x => question(pool, x, opts ? opts.k : CHOICES)) });
+      return json({ token: `${id}.${ts}.${await hmac(env.SCORE_SECRET, `${id}.${ts}`)}`, qs: [await questionOf(env, { id, mode, qs, opts }, 0)], total: qs.length });
     }
 
     // one answer: checked here. Answers come in order and can't be changed once given.
@@ -188,13 +236,16 @@ async function handle(request, env) {
       const { g, error } = await loadGame(env, body.token);
       if (error) return error;
       const n = body.n, now = Date.now();
-      const reply = i => ({ id: g.qs[i], p: SONGS.p[g.qs[i]], pts: g.res[i][1], score: g.score, correct: g.correct });
-      if (Number.isInteger(n) && n >= 0 && n < g.cur) return json(reply(n)); // resent after a lost reply
+      // the reply also brings the next clip
+      const reply = async i => ({ id: g.qs[i], p: SONGS.p[g.qs[i]], pts: g.res[i][1], score: g.score, correct: g.correct,
+        ...(i + 1 < g.total ? { next: await questionOf(env, g, i + 1) } : {}) });
+      if (Number.isInteger(n) && n >= 0 && n < g.cur) return json(await reply(n)); // resent after a lost reply
       if (n !== g.cur || n >= g.total) return json({ error: 'wrong question' }, 409);
-      // answer time as measured by the page, but never less than a human can do,
-      // nor more than the time that really passed since the last answer
+      // answer time as measured by the page, but never less than a human can do, nor much less than the
+      // time since the clip was handed out, nor more than that time
       const said = Math.round(Number(body.ms) || 0), gap = now - g.last;
-      const ms = Math.min(Math.max(said, 250), gap);
+      const slack = (env.SLACK_MS != null ? Number(env.SLACK_MS) : SLACK_MS) * (n ? 1 : 2); // overridable for local tests
+      const ms = Math.min(Math.max(said, 250, gap - slack), gap);
       const ok = body.choice === g.qs[n];
       // custom games with several guesses: a wrong guess with guesses left reveals nothing
       if (!ok && g.opts && g.tries + 1 < g.opts.tries) {
@@ -203,12 +254,24 @@ async function handle(request, env) {
         return json({ retry: true, left: g.opts.tries - g.tries - 1 });
       }
       const pts = ok ? 10 + Math.round(10 * Math.max(0, 1 - ms / 10000)) : 0;
-      g.res.push([ok ? 1 : 0, pts, said, gap]); // timings kept to spot inhuman games later
+      g.res.push([ok ? 1 : 0, pts, said, gap, ms]); // timings kept to spot inhuman games later (ms: the time counted)
       g.score += pts; g.correct += ok ? 1 : 0;
-      const upd = await env.DB.prepare('UPDATE games SET cur = cur + 1, tries = 0, score = ?, correct = ?, res = ?, last = ? WHERE id = ? AND cur = ?')
+      const upd = await env.DB.prepare('UPDATE games SET cur = cur + 1, tries = 0, score = ?, correct = ?, res = ?, last = ?, sent = 1 WHERE id = ? AND cur = ?')
         .bind(g.score, g.correct, JSON.stringify(g.res), now, g.id, n).run();
       if (!upd.meta.changes) return json({ error: 'wrong question' }, 409);
-      return json(reply(n));
+      return json(await reply(n));
+    }
+
+    // the current clip, when the page doesn't have it yet (a lost reply).
+    // If it was never handed out, the clock of that clip starts here.
+    if (url.pathname === '/api/next' && request.method === 'POST') {
+      const body = await readJson(request);
+      if (!body) return json({ error: 'bad json' }, 400);
+      const { g, error } = await loadGame(env, body.token);
+      if (error) return error;
+      if (body.n !== g.cur || g.cur >= g.total) return json({ error: 'wrong question' }, 409);
+      if (!g.sent) await env.DB.prepare('UPDATE games SET sent = 1, last = ? WHERE id = ? AND cur = ? AND sent = 0').bind(Date.now(), g.id, g.cur).run();
+      return json(await questionOf(env, g, g.cur));
     }
 
     // the audio of the current question can't be loaded: replace it by another song
@@ -218,15 +281,17 @@ async function handle(request, env) {
       const { g, error } = await loadGame(env, body.token);
       if (error) return error;
       if (body.n !== g.cur || g.cur >= g.total) return json({ error: 'wrong question' }, 409);
-      if (g.swaps >= 15) return json({ error: 'too many swaps' }, 429);
+      if (g.swaps >= MAX_SWAPS) return json({ error: 'too many swaps' }, 429);
       const pool = poolOf(g), used = new Set(g.qs), spare = pool.filter(x => !used.has(x));
       if (!spare.length) return json({ error: 'no songs left' }, 409);
       // daily: the replacement is the same for everyone too
       const r = isDay(g.mode) ? await dayRand(env, g.mode.slice(2), `s${g.cur}:${g.swaps}`) : Math.random;
       g.qs[g.cur] = pick(spare, r);
-      await env.DB.prepare('UPDATE games SET qs = ?, swaps = swaps + 1 WHERE id = ? AND cur = ?')
-        .bind(JSON.stringify(g.qs), g.id, g.cur).run();
-      return json(question(pool, g.qs[g.cur], g.opts ? g.opts.k : CHOICES, r));
+      // only one of several swaps sent together goes through; the clock restarts with the new clip
+      const upd = await env.DB.prepare('UPDATE games SET qs = ?, swaps = swaps + 1, sent = 1, last = ? WHERE id = ? AND cur = ? AND swaps = ?')
+        .bind(JSON.stringify(g.qs), Date.now(), g.id, g.cur, g.swaps).run();
+      if (!upd.meta.changes) return json({ error: 'wrong question' }, 409);
+      return json(await questionOf(env, g, g.cur));
     }
 
     if (url.pathname === '/api/scores' && request.method === 'GET') {
@@ -237,29 +302,41 @@ async function handle(request, env) {
     if (url.pathname === '/api/played' && request.method === 'POST') {
       const body = await readJson(request);
       if (!body) return json({ error: 'bad json' }, 400);
-      const { g, error } = await loadGame(env, body.token, true);
+      const { g, error, fast } = await loadGame(env, body.token, false);
       if (error) return error;
       if (g.opts) return json({ error: 'custom games are not ranked' }, 400);
       if (g.cur < g.total) return json({ error: 'game not finished' }, 400);
+      // played too fast to count, or on a test deployment: the place it would have, and nothing is written
+      if (fast || !live) {
+        const [above, total] = await env.DB.batch([
+          env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM hist WHERE mode = ? AND score > ?').bind(g.mode, g.score),
+          env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM hist WHERE mode = ?').bind(g.mode),
+        ]);
+        return json({ rank: above.results[0].n + 1, total: total.results[0].n + 1, top100: false, counted: false, fast });
+      }
       const lock = await env.DB.prepare('UPDATE games SET counted = 1 WHERE id = ? AND counted = 0').bind(g.id).run();
       if (!lock.meta.changes) return json({ error: 'already counted' }, 409);
       const { mode, score, correct } = g;
       let rows;
       try { rows = await env.DB.batch([
         env.DB.prepare('INSERT INTO plays (mode, score, correct, d, game) VALUES (?, ?, ?, ?, ?)').bind(mode, score, correct, today(), g.id),
-        env.DB.prepare('SELECT COUNT(*) AS n FROM plays WHERE mode = ? AND score > ?').bind(mode, score),
-        env.DB.prepare('SELECT COUNT(*) AS n FROM plays WHERE mode = ?').bind(mode),
-        env.DB.prepare('SELECT COUNT(DISTINCT lower(name)) AS n FROM scores WHERE mode = ? AND score >= ?').bind(mode, score),
+        // games per score are kept in hist: counting them in plays would read every game of the mode each time
+        env.DB.prepare('INSERT INTO hist (mode, score, n) VALUES (?, ?, 1) ON CONFLICT (mode, score) DO UPDATE SET n = n + 1').bind(mode, score),
+        env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM hist WHERE mode = ? AND score > ?').bind(mode, score),
+        env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM hist WHERE mode = ?').bind(mode),
       ]); } catch (e) { // not recorded: let the page send it again
         await env.DB.prepare('UPDATE games SET counted = 0 WHERE id = ?').bind(g.id).run().catch(() => {});
         return json({ error: 'try again' }, 503);
       }
-      const [, above, total, better] = rows;
+      const [, , above, total] = rows;
+      // in the top 100 names? the kept leaderboard tells (best score per name, highest first)
+      let top100 = false;
+      if (!isDay(mode) && score > 0) { const b = (await board(env).catch(() => ({})))[mode] || []; top100 = b.length < TOP || b[TOP - 1].s < score; }
       return json({
         rank: above.results[0].n + 1,
         total: total.results[0].n,
         // daily: rank only, no names (a replay knows the answers, so a named board would reward it)
-        top100: !isDay(mode) && score > 0 && better.results[0].n < TOP,
+        top100,
       });
     }
 
@@ -270,16 +347,47 @@ async function handle(request, env) {
       const { g, error } = await loadGame(env, body.token, true);
       if (error) return error;
       if (g.opts || isDay(g.mode) || !g.counted) return json({ error: 'game not counted' }, 400);
+      if (g.saved) return json({ error: 'already saved' }, 409);
+      const name = cleanName(body.name), key = name.toLowerCase();
+      const better = await env.DB.prepare('SELECT COUNT(DISTINCT lower(name)) AS n FROM scores WHERE mode = ? AND score >= ? AND lower(name) != lower(?)')
+        .bind(g.mode, g.score, name).first();
+      if (g.score <= 0 || better.n >= TOP) return json({ error: 'not in the top 100' }, 400);
+      // Optional secret code: the first score saved under a new name can set one, and the name then
+      // only takes scores that come with it. Only a keyed hash of the code is kept. A name already on
+      // the board without a code can't be given one (anybody could lock a known player out).
+      const code = String(body.code || '').slice(0, 64);
+      const owner = await env.DB.prepare('SELECT h FROM names WHERE name = ?').bind(key).first();
+      let claim = null;
+      if (owner || code) {
+        const h = await hmac(env.SCORE_SECRET, `name:${key}:${code}`);
+        if (owner && owner.h !== h) {
+          if (g.tries >= MAX_CODE_TRIES) return json({ error: 'too many wrong codes' }, 429);
+          await env.DB.prepare('UPDATE games SET tries = tries + 1 WHERE id = ?').bind(g.id).run(); // tries is free once the game is over
+          return json({ error: 'this name is protected: wrong code' }, 403);
+        }
+        if (!owner) {
+          if (code.length < 4) return json({ error: 'code too short (4 characters at least)' }, 400);
+          if (await env.DB.prepare('SELECT 1 FROM scores WHERE lower(name) = ? LIMIT 1').bind(key).first())
+            return json({ error: 'this name is already on the board: leave the code empty, or pick another name' }, 403);
+          claim = h;
+        }
+      }
       const upd = await env.DB.prepare('UPDATE games SET saved = 1 WHERE id = ? AND saved = 0').bind(g.id).run();
       if (!upd.meta.changes) return json({ error: 'already saved' }, 409);
-      const better = await env.DB.prepare('SELECT COUNT(DISTINCT lower(name)) AS n FROM scores WHERE mode = ? AND score >= ? AND lower(name) != lower(?)')
-        .bind(g.mode, g.score, cleanName(body.name)).first();
-      if (g.score <= 0 || better.n >= TOP) return json({ error: 'not in the top 100' }, 400);
-      const r = await env.DB.prepare('INSERT INTO scores (mode, name, score, correct, d, game) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
-        .bind(g.mode, cleanName(body.name), g.score, g.correct, today(), g.id).first();
+      if (claim) {
+        const c = await env.DB.prepare('INSERT INTO names (name, h, d) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING').bind(key, claim, today()).run();
+        if (!c.meta.changes) { // somebody took the name a moment ago: this game can still be saved
+          await env.DB.prepare('UPDATE games SET saved = 0 WHERE id = ?').bind(g.id).run();
+          return json({ error: 'this name is protected: wrong code' }, 403);
+        }
+      }
+      // the device: a random id the page keeps, stored only as a keyed hash (it can't be traced back to anything)
+      const devId = /^[0-9a-f]{32}$/.test(String(body.dev || '')) ? (await hmac(env.SCORE_SECRET, `dev:${body.dev}`)).slice(0, 24) : null;
+      const r = await env.DB.prepare('INSERT INTO scores (mode, name, score, correct, d, game, cc, dev) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+        .bind(g.mode, name, g.score, g.correct, today(), g.id, cleanCC(body.cc), devId).first();
       const b = await computeBoard(env);
-      const pos = b[g.mode].findIndex(e => e.id === r.id);
-      return json({ rank: pos < 0 ? null : pos + 1, id: r.id, board: b });
+      const pos = (b[g.mode] || []).findIndex(e => e.id === r.id);
+      return json({ rank: pos < 0 ? null : pos + 1, id: r.id, board: b, name, protected: !!(owner || claim) });
     }
 
     // unique visitor count: the page posts once per browser (it remembers locally
@@ -298,8 +406,11 @@ async function handle(request, env) {
       try { body = (await request.json()) || {}; } catch { return json({ error: 'bad json' }, 400); }
       if (!ERR_KINDS.includes(body.k)) return json({ error: 'bad kind' }, 400);
       const clip = (v, n) => String(v ?? '').replace(/[^\w .:|-]/g, '').slice(0, n);
-      await env.DB.prepare('INSERT INTO errs (d, k, m, ua) VALUES (?, ?, ?, ?) ON CONFLICT (d, k, m, ua) DO UPDATE SET n = n + 1')
-        .bind(today(), clip(body.k, 20), clip(body.m, 60), uaFamily(request.headers.get('user-agent'))).run();
+      const line = [today(), clip(body.k, 20), clip(body.m, 60), uaFamily(request.headers.get('user-agent'))];
+      const upd = await env.DB.prepare('UPDATE errs SET n = n + 1 WHERE d = ? AND k = ? AND m = ? AND ua = ?').bind(...line).run();
+      if (!upd.meta.changes) // a new line, unless the day already has too many (made-up messages can't fill the table)
+        await env.DB.prepare('INSERT INTO errs (d, k, m, ua) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM errs WHERE d = ?) < ? ON CONFLICT (d, k, m, ua) DO UPDATE SET n = n + 1')
+          .bind(...line, line[0], MAX_ERR_ROWS).run();
       return json({ ok: true });
     }
 

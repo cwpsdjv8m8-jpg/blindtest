@@ -26,3 +26,18 @@ ALTER TABLE scores ADD COLUMN game TEXT;
 -- custom (practice) games: their settings, and wrong guesses used on the current clip
 ALTER TABLE games ADD COLUMN opts TEXT;
 ALTER TABLE games ADD COLUMN tries INTEGER NOT NULL DEFAULT 0;
+
+-- one clip at a time: whether the current clip has been handed to the page (its clock starts then)
+ALTER TABLE games ADD COLUMN sent INTEGER NOT NULL DEFAULT 1;
+
+-- counted games per mode and score: a game's rank without reading every game. Rebuilt from plays by
+-- rebuild-hist.sql (safe to run at any time, e.g. in doubt)
+CREATE TABLE IF NOT EXISTS hist (mode TEXT NOT NULL, score INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (mode, score));
+-- names protected by a secret code chosen by the player: only a keyed hash of the code is kept
+CREATE TABLE IF NOT EXISTS names (name TEXT PRIMARY KEY, h TEXT NOT NULL, d TEXT NOT NULL);
+
+-- optional country chosen by the player when saving a name (ISO code, shown as a flag)
+ALTER TABLE scores ADD COLUMN cc TEXT;
+
+-- one place per device on the leaderboard: a keyed hash of a random id kept by the browser
+ALTER TABLE scores ADD COLUMN dev TEXT;

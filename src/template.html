@@ -5,13 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>__TITLE__</title>
-<meta name="description" content="Name that __ARTIST__ song from a tiny clip: 1 second down to 0.1 second. 50 questions, all-time leaderboard.">
+<meta name="description" content="Name that __ARTIST__ song from a tiny clip: 1 second down to 0.1 second. all-time leaderboard.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:url" content="__SITE__/">
 <meta property="og:title" content="__TITLE__">
-<meta property="og:description" content="Name that song from a 1-second clip, down to 0.1 s. 50 questions, all-time leaderboard.">
+<meta property="og:description" content="Name that song from a 1-second clip, down to 0.1 s. all-time leaderboard.">
 <meta name="theme-color" content="#dfeaf0">
+<script>
+var DARK=false;
+function setNight(v){DARK=v;document.documentElement.className=v?'night':'';document.querySelector('meta[name=theme-color]').content=v?'#0b1424':'#dfeaf0'}
+(function(){var s=null,q=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');try{s=localStorage.getItem('bt_theme')}catch(e){}
+  setNight(s?s==='night':!!(q&&q.matches));
+  if(q&&q.addEventListener)q.addEventListener('change',function(e){var c=null;try{c=localStorage.getItem('bt_theme')}catch(x){}if(!c){setNight(e.matches);window.drawTheme&&drawTheme()}})})();
+</script>
 <style>
 :root{--paper:#eef3f5;--sky:#b9d3e3;--blue:#2c5fa8;--navy:#14234f;--ink:#111;--red:#c8331e}
 *{box-sizing:border-box}
@@ -33,6 +40,7 @@ h1{margin:0;font-size:44px;line-height:.95;font-weight:700;letter-spacing:-1px;t
 .mode:hover{background:var(--sky)}
 .mode b{font-size:22px;text-transform:lowercase;letter-spacing:-.5px}
 .mode span{display:block;font-family:"Courier New",monospace;font-size:12px;margin-top:4px;color:#333}
+.hudbtn{font:inherit;font-size:12px;padding:1px 6px;margin-left:6px;background:#fff;border:1px solid var(--ink);color:var(--ink);cursor:pointer}
 .hud{display:flex;justify-content:space-between;font-family:"Courier New",monospace;font-size:13px;border-bottom:1px solid var(--ink);padding-bottom:8px}
 #status{text-align:center;margin:14px 0 8px;font-size:20px;color:var(--blue);min-height:24px}
 .center{text-align:center}
@@ -81,16 +89,21 @@ button.more.on{background:var(--ink);color:#fff}
 .rankline b{font-family:Helvetica,Arial,sans-serif;font-size:17px}
 ol.board{margin:0;padding:0;list-style:none;font-size:14px;max-height:280px;overflow-y:auto;border:1px solid #b8c6ce;background:#fff}
 ol.board li{display:flex;gap:8px;padding:4px 8px;border-bottom:1px solid #e2e9ed}
-ol.board li .r{width:2.2em;font-family:"Courier New",monospace;color:#556}
-ol.board li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol.board li .r{flex:none;width:1.9em;font-family:"Courier New",monospace;color:#556}
+ol.board li .fl{flex:none;width:20px}
+ol.board li .fl i{display:block;width:20px;height:15px;background:url(/flags.png) 0 0/320px auto;margin-top:1px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+ol.board li .nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ol.board li .pt{font-weight:700}
 ol.board li .c{font-family:"Courier New",monospace;font-size:12px;color:#556;width:3.6em;text-align:right}
+ol.board li .dt{margin-left:auto;font-family:"Courier New",monospace;font-size:12px;color:#556;flex:none;white-space:nowrap}
 ol.board li.me{background:var(--sky)}
+@media(max-width:480px){ol.board li{gap:5px;padding:4px 6px}ol.board li .r{font-size:11px;width:27px;line-height:18px}ol.board li .dt,ol.board li .c{font-size:11px;line-height:18px}ol.board li .c{width:auto}}
 ol.board .empty{color:#667;font-style:italic}
 #save{margin:16px auto 0;max-width:380px;background:#f3f8fb;border:1px dashed var(--blue);padding:12px}
 #save p{margin:0 0 8px;font-family:"Courier New",monospace;font-size:13px;color:var(--navy)}
 #save .row{display:flex;gap:6px;justify-content:center}
 #save input{font:inherit;font-size:16px;padding:7px 8px;border:1px solid var(--ink);flex:1;min-width:0}
+#save select{font:inherit;font-size:14px;padding:5px;border:1px solid var(--ink);background:#fff;max-width:100%}
 #savemsg{font-family:"Courier New",monospace;font-size:12px;margin:8px 0 0;min-height:0}
 #savemsg:empty{display:none}
 footer{margin-top:22px;font-family:"Courier New",monospace;font-size:11px;color:#556}
@@ -128,17 +141,123 @@ footer{margin-top:22px;font-family:"Courier New",monospace;font-size:11px;color:
 .mode.daily b span{display:inline;font:inherit;margin:0;color:inherit}
 .mode.daily.done{cursor:default;background:#f3f8fb}
 .mode.daily.done b{color:var(--navy)}
+/* home page: your best score inside each mode, day / night button */
+.wrap{position:relative}
+#theme{position:absolute;top:28px;right:16px;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;background:#fff;border:1px solid var(--ink)}
+#theme:hover{background:var(--sky)}
+#theme svg{width:19px;height:19px;display:block}
+.mode{position:relative}
+.mode .pb{font-style:normal;font-family:"Courier New",monospace;position:absolute;right:14px;top:16px;margin:0;font-size:12px;color:var(--navy)}
+.mode .pb:empty{display:none}
+#hof{margin-top:20px}
+#recap .am{color:inherit;text-decoration:underline;text-decoration-color:#9db4c6;text-underline-offset:3px}
+#recap .am:hover{color:var(--blue)}
+.amnote{font-family:"Courier New",monospace;font-size:11px;color:#556;margin:8px 0 0}
+.panel{background:rgba(252,253,254,.96)}
+footer{color:#34414f}
+.lb{margin:0 0 8px;font-size:18px;letter-spacing:-.3px}
+#hoflist{max-height:none}
+#hofmore{display:block;margin:8px 0 0;padding:2px 0;border:0;background:none;font-size:12px;letter-spacing:0;text-transform:none;text-decoration:underline;color:var(--navy)}
+#hofmore:hover{background:none;color:var(--blue)}
+ol.board li.top .nm{font-weight:700}
+ol.board li.top .r{color:var(--blue);font-weight:700}
+/* results page: score, three figures, then the name form and the game */
+#end .big-score{line-height:1;margin:14px 0 6px}
+#end .big-score small:empty{display:none}
+#end .big-score small{font-size:.4em;margin-left:.25em;letter-spacing:0;font-weight:700;color:var(--navy);-webkit-text-stroke:0;text-shadow:none}
+#end .newbest{background:var(--blue)}
+#end #final{font-variant-numeric:tabular-nums}
+#place{max-width:380px;margin:12px auto 12px}
+#place .track{position:relative;padding-top:24px}
+#bars{display:flex;align-items:flex-end;gap:2px;height:64px;border-bottom:1px solid var(--navy)}
+#bars i{flex:1;background:#d5e1e9}#bars i.on{background:#8db4d6}#bars i.me{background:var(--navy)}
+#youtag{position:absolute;width:34px;margin-left:-17px;background:var(--navy);color:#fff;font-size:12px;line-height:18px;text-align:center}
+#youtag:after{content:"";position:absolute;left:13px;top:100%;border:4px solid transparent;border-top-color:var(--navy)}
+#place.done #youtag{animation:hop .4s ease-out}
+@keyframes hop{40%{transform:translateY(-7px)}}
+#place .ends{display:flex;justify-content:space-between;font-family:"Courier New",monospace;font-size:11px;color:#556;margin-top:4px}
+#end .rankline{margin:0 0 6px;min-height:1.3em}#end .rankline:empty{display:block}
+#end #verdict{font-size:17px;min-height:1.5em}
+.stats{display:flex;max-width:380px;margin:14px auto 0;border:1px solid #b8c6ce}
+.stats div{flex:1;padding:9px 4px 8px;min-width:0}.stats div+div{border-left:1px solid #b8c6ce}
+.stats b{display:block;font-size:21px;letter-spacing:-.3px;color:var(--navy);font-variant-numeric:tabular-nums}
+.stats span{display:block;font-family:"Courier New",monospace;font-size:11px;color:#556;margin-top:2px}
+#save{border-style:solid;text-align:left;padding:14px}
+#save p{font-family:inherit;font-size:14px}
+#save .opt{display:flex;align-items:center;gap:8px;margin-top:10px;font-family:"Courier New",monospace;font-size:12px;color:var(--navy);white-space:nowrap}
+#save .opt select,#save .opt input{flex:1;min-width:0;height:34px;padding:4px 7px;font:15px Helvetica,Arial,sans-serif;border:1px solid var(--ink);border-radius:0;background-color:#fff;color:var(--ink)}
+#end .actions{max-width:380px;margin:16px auto 0}
+#end .actions .big{flex:1 1 0;padding:10px 8px;white-space:nowrap}
+#end .actions #share{flex:1 1 100%}
+#end .section{border-top:1px solid var(--ink);padding-top:14px;margin-top:22px}
+#recap{margin-top:0;font-size:14px}
+#recap td,#recap th{padding:6px 4px}
+#recap tr:last-child td{border-bottom:0}
+#recap td:nth-child(-n+3){white-space:normal}
+#recap .num,#recap .len{font-family:"Courier New",monospace;font-size:12px;color:#556;white-space:nowrap}
+#recap .num{width:26px}
+#recap th.pts{font-weight:400}
+#recap .len,#recap .pts{text-align:right;white-space:nowrap}
+#recap .pts{font-weight:700;width:44px}
+#recap .pl{width:42px;text-align:center;padding-left:2px;padding-right:2px}
+#recap .rp{width:36px;height:30px;margin:0}
+@media(max-width:480px){#recap th{font-size:10px}#recap td,#recap th{padding-left:3px;padding-right:3px}#recap .pl{width:38px}#recap .pts{width:36px}}
+/* night mode: the device setting by default, or the choice made with the day / night button */
+html.night{--paper:#101b30;--sky:#24395c;--blue:#7fb0ee;--navy:#b4c8e4;--ink:#e6edf6;--red:#ff8a75;--line:#33486a;--card:#17243c;--soft:#8fa2bd;--fill:#2f66b5;color-scheme:dark}
+html.night body{background:linear-gradient(180deg,#0b1424 0%,var(--paper) 55%,#152440 100%);background-attachment:fixed}
+html.night h1,html.night .big-score{color:#eaf2fb;-webkit-text-stroke:0;text-shadow:3px 3px 0 var(--fill)}
+html.night .panel{background:#111d33;border-color:var(--line)}
+html.night .panel:before{border-color:#24395c}
+html.night .hud,html.night #hof{border-color:var(--line)}
+html.night .mode,html.night button.big,html.night .choices button,html.night #recap .rp,html.night button.more,html.night .tabs button,html.night ol.board,html.night #c_groups label,html.night #save select,html.night #save input,html.night #sharebox,html.night #wave,html.night .hudbtn{background:var(--card);color:var(--ink);border-color:var(--line)}
+html.night #down{background:var(--card)}
+html.night .mode span,html.night #feedback .who{color:#a3b4cc}
+html.night .hint,html.night ol.board li .r,html.night ol.board li .c,html.night ol.board li .dt,html.night ol.board .empty,html.night footer,html.night #recap .who,html.night .choices button:disabled{color:var(--soft)}
+html.night .tag{background:var(--sky);color:var(--ink)}
+html.night button.more.on,html.night .tabs button.on,html.night .choices button.ok,html.night button.big.primary,html.night #recap .rp.on{background:var(--fill);color:#fff;border-color:var(--fill)}
+html.night .choices button.ko{background:#a63a2a;color:#fff;border-color:#a63a2a}
+html.night ol.board li{border-bottom-color:#22334f}
+html.night ol.board li:last-child{border-bottom:0}
+html.night #recap td,html.night #recap th{border-color:#22334f}
+html.night #save{background:var(--card);border-color:var(--line)}
+html.night .mode[data-mode]{background:var(--card)}
+html.night .mode.lv1{border-left-color:#a9d3ee}html.night .mode.lv2{border-left-color:#5b93e0}html.night .mode.lv3{border-left-color:#7f8ea6}html.night .mode.lv4{border-left-color:#d0705c}
+html.night .mode[data-mode] b{color:var(--ink)}
+html.night #custom{border-color:var(--line)}html.night #custom select,html.night #custom .presets button{background:var(--card);color:var(--ink);border-color:var(--line)}html.night #custom .note,html.night #c_count{color:var(--soft)}html.night #c_groups label.on{background:var(--fill);color:#fff}
+html.night .mode.daily{background:#1b3258;border:1px solid #4678bd}
+html.night .mode.daily b{color:#fff}
+html.night .mode.daily.done{background:var(--card);border-color:var(--line)}
+html.night .mode.daily.done b{color:var(--navy)}
+html.night .mode[data-mode]:hover,html.night .mode:not(.done):hover,html.night button.big:hover:not(:disabled),html.night .choices button:hover:not(:disabled),html.night button.more:not(.on):hover,html.night #recap .rp:not(.on):hover,html.night .choices button.picked,html.night ol.board li.me{background:var(--sky)}
+html.night button.big.primary:hover:not(:disabled){background:#3b77cc}
+html.night .mode .pb{color:#cfe0f5}
+html.night .lead,html.night #hofmore{color:#a3b4cc}
+html.night #hofmore:hover{color:#fff;background:none}
+html.night #hofmore{background:none}
+html.night .amnote{color:var(--soft)}
+html.night #recap .am{text-decoration-color:#4a628a}
+html.night .mode.daily b span{color:inherit}
+html.night #theme{background:var(--card);border-color:var(--line);color:var(--ink)}
+html.night #theme:hover{background:var(--sky)}
+html.night ol.board li.top .r{color:#9cc4f2}
+html.night #end .section{border-color:var(--line)}
+html.night .stats{border-color:var(--line)}html.night .stats div+div{border-color:var(--line)}html.night .stats span{color:var(--soft)}
+html.night #save input,html.night #save select,html.night #save .opt input,html.night #save .opt select{background-color:#101b30;border-color:var(--line)}
+html.night #bars{border-color:var(--line)}html.night #bars i{background:#22345a}html.night #bars i.on{background:#3f6cab}html.night #bars i.me{background:#fff}html.night #youtag{background:#fff;color:#14234f}html.night #youtag:after{border-top-color:#fff}html.night #place .ends{color:var(--soft)}
+html.night #end .newbest{background:var(--fill);color:#fff}
+html.night #recap .num,html.night #recap .len{color:var(--soft)}
 </style>
 </head>
 <body>
 <div class="wrap">
+<button id="theme" type="button"></button>
 <h1>__H1__</h1>
-<p class="sub">name that song. 50 clips. 1.0 s &rarr; 0.1 s. 10 pts + up to 10 for speed.</p>
+<p class="sub">10 pts per song + up to 10 for speed.</p>
 
 <!-- HOME -->
 <div id="home" class="panel">
 <div id="down" class="hidden"><b>leaderboard back in <span class="cd"></span></b>we hit our database's daily limit. you can still play every mode, but games aren't counted until then (00:00 UTC).</div>
-<button class="mode daily" id="daily"><b>daily <span id="daynum"></span></b><span id="dayinfo">10 clips from the albums, the same for everyone. a new one every day.</span></button>
+<button class="mode daily" id="daily"><b>daily <span id="daynum"></span></b><span id="dayinfo">10 clips, the same for everyone. a new one every day.</span></button>
 __MODE_BUTTONS__
 <button id="custombtn" class="more">custom game &rarr;</button>
 <div id="custom" class="hidden">
@@ -152,13 +271,12 @@ __MODE_BUTTONS__
 <p class="note">practice mode: not ranked.</p>
 <button id="c_go" class="big primary">play</button>
 </div>
-<p id="best"></p>
-<div id="hof"><button id="hof10" class="more on" aria-pressed="true">all-time top 10</button><button id="hofmore" class="more" aria-pressed="false">top 100</button><div class="tabs" id="hoftabs" style="margin-top:8px"></div><ol class="board" id="hoflist"></ol></div>
+<div id="hof"><h2 class="lb" id="hoftitle">all-time top 10</h2><div class="tabs" id="hoftabs"></div><ol class="board" id="hoflist"></ol><button id="hofmore" class="more" aria-expanded="false">see the top 100</button></div>
 </div>
 
 <!-- GAME -->
 <div id="game" class="panel hidden">
-<div class="hud"><span><b id="qn">1</b>/<span id="qtot">50</span></span><span id="dur">1.0 s</span><span>score <b id="score">0</b></span></div>
+<div class="hud"><span><b id="qn">1</b>/<span id="qtot">50</span></span><span id="dur">1.0 s</span><span>score <b id="score">0</b> <button id="quitbtn" class="hudbtn">menu</button></span></div>
 <p id="status">&nbsp;</p>
 <div class="center"><button id="replay" class="big" disabled>&#9654; replay</button></div>
 <table class="choices" id="choices"></table>
@@ -168,18 +286,22 @@ __MODE_BUTTONS__
 <!-- END -->
 <div id="end" class="panel hidden">
 <div class="center">
-<span class="tag" id="endmode">__ARTIST_LC__</span>
-<div class="big-score"><span id="final">0</span> pts</div>
-<p id="verdict"></p>
+<span class="tag" id="endmode">__ARTIST_LC__</span> <span class="tag newbest hidden" id="newbest">new high score</span>
+<div class="big-score"><span id="final"></span><small id="finalof"></small></div>
 <p id="rankline" class="rankline"></p>
-<div id="save" class="hidden"><p>you made the all-time top 100! type your name:</p>
-<div class="row"><input id="name" maxlength="16" placeholder="your name" autocomplete="off"><button id="savebtn" class="big primary">save</button></div></div>
+<div id="place" class="hidden" role="img"><div class="track"><b id="youtag">you</b><div id="bars"></div></div><div class="ends"><span>last</span><span>#1</span></div></div>
+<p id="verdict"></p>
+<div class="stats"><div><b id="st_ok"></b><span>correct</span></div><div><b id="st_time"></b><span>average time</span></div><div id="st_pts"><b></b><span>points</span></div></div>
+<div id="save" class="hidden"><p><b>you made the top 100!</b> add your name to the board.</p>
+<div class="row"><input id="name" maxlength="16" placeholder="your name" aria-label="your name" autocomplete="off"><button id="savebtn" class="big primary">save</button></div>
+<label class="opt">flag (optional) <select id="cc"><option value="">none</option></select></label>
+<label class="opt hidden" id="coderow">secret code <input id="code" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
 <p id="savemsg"></p>
 <div class="actions"><button id="share" class="big primary">share my score</button><button id="again" class="big">play again</button><button id="menu" class="big">menu</button></div>
 <textarea id="sharebox" class="hidden" readonly></textarea>
 </div>
-<div class="section"><span class="tag">your game</span><span class="hint">&#9654; the clip &middot; &#9654;+ with what comes after</span><table id="recap"></table></div>
-<div class="section" id="boardsec"><span class="tag" id="boardtitle">all-time top 100</span><ol class="board" id="endboard"></ol></div>
+<div class="section"><h2 class="lb">your game</h2><table id="recap"></table><p class="amnote">tap a title to listen on Apple Music</p></div>
+<div class="section" id="boardsec"><h2 class="lb" id="boardtitle">all-time top 100</h2><ol class="board" id="endboard"></ol></div>
 </div>
 
 <footer>unofficial fan site &middot; audio previews by apple &middot; <a href="__SOURCE_URL__">make your own</a><span id="visitors"></span></footer>
@@ -190,6 +312,7 @@ var SITE='__SITE__', TITLE=__TITLE_JS__;
 var DATA = __TRACKS__, MAIN = '__MAIN__', ALL = '__ALL__', MODE = MAIN, SONG = {}, N_ALBUMS = __N_ALBUMS__;
 DATA.studio.concat(DATA.extra).forEach(function(t){SONG[t.id]=t});
 var TOTAL = 50, CHOICES = 8;
+var NQ = 0; // clips in the current game (the server sends them one at a time)
 var ctx = null, questions = [], qi = 0, score = 0, correct = 0, answered = false, current = null, results = [];
 var BOARD = null, gameToken = null, hofMode = MAIN, myEntry = null, hofFull = false;
 var cache = {}, fails = 0;
@@ -224,20 +347,37 @@ function durFor(i){
 function fmt(d){return (Math.round(d*100)%10?d.toFixed(2):d.toFixed(1))+' s'}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 
-var MODES=__MODES_JS__;
+var MODES=__MODES_JS__,CLIPS=__CLIPS_JS__; // CLIPS: clips per game, fewer than 50 when the artist has fewer songs
 function bestKey(m){return 'bt_pts_'+m}
-function showBest(){var t=[];for(var m in MODES){var v=store(bestKey(m));if(v)t.push(MODES[m]+' '+v)}
-  $('best').textContent=t.length?'your best: '+t.join('  \u00b7  '):''}
+// each song in the results opens on Apple Music, in the player's own country
+function amLink(s){return s.id?'<a class="am" href="https://geo.music.apple.com/us/song/'+(+s.id)+'" target="_blank" rel="noopener noreferrer" title="listen on Apple Music">'+esc(s.t)+'</a>':esc(s.t)}
+function showBest(){[].forEach.call(document.querySelectorAll('.mode[data-mode]'),function(b){
+  var v=store(bestKey(b.getAttribute('data-mode')));b.querySelector('.pb').textContent=v?'best '+v:''})}
 showBest();
 
 // ---- leaderboards (shared, stored on the server): top 10 on the home page, top 100 after a game ----
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+// countries: optional flag next to a saved name (regional-indicator emoji; names from the browser)
+var CCS='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' '),ccName=function(c){return c};
+try{var dn=new Intl.DisplayNames(['en'],{type:'region'});ccName=function(c){try{return dn.of(c)||c}catch(e){return c}}}catch(e){}
+function flag(c){return c.replace(/./g,function(ch){return String.fromCodePoint(127397+ch.charCodeAt(0))})}
+(function(){var s=$('cc');CCS.map(function(c){return [ccName(c),c]}).sort(function(a,b){return a[0].localeCompare(b[0])})
+  .forEach(function(x){var o=el('option',null,flag(x[1])+' '+x[0]);o.value=x[1];s.appendChild(o)});
+  var g='';try{g=new Intl.Locale(navigator.language).maximize().region||''}catch(e){}if(CCS.indexOf(g)>=0){var o=el('option',null,flag(g)+' '+ccName(g));o.value=g;s.insertBefore(o,s.options[1])}})();
+// date of a score: "dec 19", or "dec 2026" once the year has changed
+var MONTHS='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+function shortDate(d){
+  var p=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');if(!p||!MONTHS[p[2]-1])return '';
+  return MONTHS[p[2]-1]+' '+(+p[1]===new Date().getUTCFullYear()?+p[3]:p[1]);
+}
 function renderBoard(ol,list,me,of){
   ol.innerHTML='';
   if(!list){ol.appendChild(el('li','empty',DOWN_MSG));return}
   if(!list.length){ol.appendChild(el('li','empty','no scores yet. be the first.'));return}
-  list.forEach(function(x,i){var li=el('li',me&&x.id===me?'me':'');
-    li.appendChild(el('span','r',(i+1)+'.'));li.appendChild(el('span','nm',x.n));
+  list.forEach(function(x,i){var li=el('li',(me&&x.id===me?'me':'')+(i<3?' top':''));
+    li.appendChild(el('span','r',(i+1)+'.'));
+    var ok=x.cc&&CCS.indexOf(x.cc)>=0,f=el('span','fl');if(ok){var im=el('i'),n=CCS.indexOf(x.cc);im.title=ccName(x.cc);im.setAttribute('role','img');im.setAttribute('aria-label',im.title);im.style.backgroundPosition=-(n%16)*20+'px '+-Math.floor(n/16)*15+'px';f.appendChild(im)}li.appendChild(f);li.appendChild(el('span','nm',x.n));
+    var dt=el('span','dt',shortDate(x.d));if(x.d)dt.title=x.d;li.appendChild(dt);
     li.appendChild(el('span','c',(x.c!=null?x.c+'/'+(of||50):'')));li.appendChild(el('span','pt',x.s));ol.appendChild(li)});
   var mine=ol.querySelector('.me');if(mine)mine.scrollIntoView({block:'nearest'});
 }
@@ -246,9 +386,10 @@ function renderHof(){
   if(!MODES[hofMode])hofMode=MAIN;
   for(var m in MODES)(function(m){var b=el('button',m===hofMode?'on':'',MODES[m]);b.onclick=function(){hofMode=m;renderHof()};tabs.appendChild(b)})(m);
   var l=BOARD&&BOARD[hofMode];
-  renderBoard($('hoflist'),l&&(hofFull?l:l.slice(0,10)),null);
-  $('hof10').className=hofFull?'more':'more on';$('hof10').setAttribute('aria-pressed',!hofFull);
-  $('hofmore').className=hofFull?'more on':'more';$('hofmore').setAttribute('aria-pressed',hofFull);
+  renderBoard($('hoflist'),l&&(hofFull?l:l.slice(0,10)),null,CLIPS[hofMode]);
+  $('hoftitle').textContent='all-time top '+(hofFull?100:10);
+  $('hofmore').textContent=hofFull?'back to the top 10':'see the top 100';$('hofmore').setAttribute('aria-expanded',hofFull);
+  $('hofmore').classList.toggle('hidden',!l||l.length<=10);
   $('hoflist').style.maxHeight=hofFull?'520px':'';
 }
 var boardSeq=0;
@@ -269,32 +410,64 @@ loadBoard();
 })();
 // test deployments say so in the footer (nothing is saved there)
 if(!(location.origin===SITE||location.hostname==='localhost'))$('visitors').parentNode.insertAdjacentHTML('beforeend','<b class="n"> \u00b7 test version, scores are not saved</b>');
+// five levels, from the lowest to the highest ("levels" in config.json)
+var STARS=__LEVELS_JS__;
+function starsByCorrect(){var c=Math.round(correct*50/Math.max(1,results.length));return STARS[c>=45?4:c>=35?3:c>=25?2:c>=15?1:0]}
+function starsByRank(pct){return STARS[pct<=5?4:pct<=20?3:pct<=45?2:pct<=75?1:0]}
+function setStars(html){var s=$('stars');if(s&&!s.innerHTML)s.innerHTML=html}
+// a random id kept by this browser: the leaderboard keeps one place per device (only a hash of it is stored)
+function devId(){var d=store('bt_dev');if(!/^[0-9a-f]{32}$/.test(d||'')){d='';var a=new Uint8Array(16);(window.crypto||window.msCrypto).getRandomValues(a);for(var i=0;i<16;i++)d+=(a[i]+256).toString(16).slice(1);store('bt_dev',d)}return d}
 // end of game: the server records it and answers with its rank among all games of the mode
 function reportGame(retry){
   if(!gameToken)return;
   fetch('/api/played',{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify({token:gameToken})})
    .then(function(r){if(r.status===503&&!retry){var g=gameToken;setTimeout(function(){if(g===gameToken)reportGame(true)},2000);return null}return r.json()}).then(function(j){
-     if(!j||!j.rank)return;
+     if(!j||!j.rank){if(j!==null){setStars(starsByCorrect());heroPoints()}return}
      var pct=Math.max(1,Math.ceil(j.rank/j.total*100));if(j.total>=10)rankPct=pct;
-     $('rankline').innerHTML=j.total===1?'first game counted in '+esc(modeName())+'!':
-       'you rank <b>#'+j.rank.toLocaleString('en-US')+'</b> of '+j.total.toLocaleString('en-US')+' games played in '+esc(modeName())+(j.total>=10?' &middot; top '+pct+'%':'');
+     setStars(j.total>=10?starsByRank(pct):starsByCorrect());
+     showRank(j.rank,j.total);
+     $('rankline').textContent=j.total===1?'first game counted in '+modeName()+'!':'of '+j.total.toLocaleString('en-US')+' games'+(j.total>=10?' \u00b7 top '+pct+'%':'');
+     if(j.fast)$('savemsg').textContent='not counted: played too fast.';
      if(isDay())saveDay();
      if(j.top100)$('save').className='';
-   }).catch(function(){});
+   }).catch(function(){setStars(starsByCorrect());heroPoints()});
 }
+// the big figure is the rank; the points take its place when there is no rank (offline, connection lost)
+function hero(a,b){$('final').textContent=a;$('finalof').textContent=b}
+// the player's place among all games: one bar per slice of the ranking, from last to first. "you" starts at
+// last place and moves up to the player's own while the rank counts down with it
+var rankSeq=0;
+function showRank(rank,total){
+  var my=++rankSeq,N=Math.min(total,40),f=total>1?(total-rank)/(total-1):1,P=$('place'),H=64,done=false,t0=performance.now(),D=700+1500*f;
+  var h=function(x){return 7+(H-9)*Math.pow(x,1.6)},s='';
+  for(var i=0;i<N;i++)s+='<i style="height:'+h(N>1?i/(N-1):1).toFixed(1)+'px"></i>';
+  $('bars').innerHTML=s;P.setAttribute('aria-label','number '+rank+' of '+total+' games');P.className=total>1?'':'hidden';
+  var B=$('bars').children,put=function(k,n){
+    var x=f*k*(N-1),m=Math.round(x);hero('#'+n.toLocaleString('en-US'),'');
+    for(var i=0;i<N;i++)B[i].className=i===m?'me':i<m?'on':'';
+    $('youtag').style.left=((x+.5)/N*100)+'%';$('youtag').style.top=(H-h(N>1?x/(N-1):1)-3).toFixed(1)+'px';
+  };
+  var end=function(){if(!done&&my===rankSeq){done=true;put(1,rank);P.classList.add('done')}};
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return end();
+  setTimeout(end,D+300); // in case the page is in the background
+  (function step(){if(done||my!==rankSeq)return;var k=(performance.now()-t0)/D;if(k>=1)return end();k=k<.5?2*k*k:1-2*(1-k)*(1-k);put(k,Math.round(total-(total-rank)*k));requestAnimationFrame(step)})();
+}
+function heroPoints(){hero(score,'pts');$('st_pts').classList.add('hidden')}
 function saveScore(){
   var name=$('name').value.trim();if(!name){$('name').focus();return}
-  store('bt_name',name);$('savebtn').disabled=true;$('savemsg').textContent='saving...';
+  var code=$('code').value;store('bt_name',name);store('bt_code',code);$('savebtn').disabled=true;$('savemsg').textContent='saving...';
   fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({name:name,token:gameToken})})
+    body:JSON.stringify({name:name,token:gameToken,cc:cc||undefined,code:code||undefined,dev:devId()})})
    .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
    .then(function(res){
+     if(!res.ok&&code&&/code/.test(res.j.error||'')&&!/protected|wrong/.test(res.j.error)){$('code').value='';return saveScore()} // an old code kept by the browser, of no use for this name
+     if(!res.ok&&/protected/.test(res.j.error||''))$('coderow').classList.remove('hidden');
      if(!res.ok){$('savemsg').textContent='could not save ('+(res.j.error||'error')+')';$('savebtn').disabled=false;return}
      boardSeq++;BOARD=res.j.board;$('save').className='hidden';
      myEntry=res.j.id;
-     $('savemsg').textContent=res.j.rank?'saved! you are #'+res.j.rank+' all-time in '+MODES[MODE]+'.':'saved. your best score under this name stays on the board.';
-     renderBoard($('endboard'),BOARD[MODE],myEntry);
+     $('savemsg').textContent=res.j.rank?'saved! you are #'+res.j.rank+' all-time in '+MODES[MODE]+'.':'saved. your best score stays on the board (one place per player).';
+     renderBoard($('endboard'),BOARD[MODE],myEntry,CLIPS[MODE]);
    }).catch(function(){$('savemsg').textContent='could not save (offline?)';$('savebtn').disabled=false});
 }
 
@@ -524,7 +697,7 @@ function startGame(mode,custom){
     if(g!==gameSeq)return;
     if(isDay())DAY={d:j.day,num:j.num};
     OFFLINE=!!j.offline;ANS=j.a||null;SPARE=j.spare?{q:j.spare,a:j.sa}:null;
-    gameToken=j.token||null;questions=j.qs;if(CUSTOM)CUSTOM.n=questions.length;$('qtot').textContent=questions.length;showQuestion();
+    gameToken=j.token||null;questions=j.qs;NQ=j.total||questions.length;if(CUSTOM)CUSTOM.n=NQ;$('qtot').textContent=NQ;showQuestion();
   }).catch(function(e){if(g!==gameSeq)return;report('start',e);stuck('can\'t reach the server.',function(){startGame()})});
 }
 
@@ -547,7 +720,7 @@ function showQuestion(){
     $('replay').disabled=false;
     for(var b=0;b<btns.length;b++)btns[b].disabled=false;
     play();
-    if(qi+1<questions.length)fetchBytes(questions[qi+1]).catch(function(){});
+    if(questions[qi+1])fetchBytes(questions[qi+1]).catch(function(){});
   };
   fetchBytes(t).then(function(ab){
     if(!mine())return;
@@ -590,7 +763,8 @@ function answer(btn){
       for(var b=0;b<btns.length;b++)if(+btns[b].getAttribute('data-id')===r.id)btns[b].className='ok';
       if(!ok)btn.className='ko';
       score=r.score;correct=r.correct;$('score').textContent=score;chime(ok);
-      results.push({t:{t:t.t,r:t.r,p:r.p},ok:ok,d:c.dur,o:c.offset,p:r.pts,s:secs,el:!!c.el});
+      if(r.next){questions[myQ+1]=r.next;fetchBytes(r.next).catch(function(){})} // the next clip loads while the result shows
+      results.push({t:{id:r.id,t:t.t,r:t.r,p:r.p},ok:ok,d:c.dur,o:c.offset,p:r.pts,s:secs,el:!!c.el});
       $('feedback').innerHTML=(ok?'<b class="y">&#10004; +'+r.pts+'</b> <span class="who" style="display:inline">'+(c.t0?secs.toFixed(1)+' s':'')+'</span>':'<b class="n">&#10008;</b> '+esc(t.t))+(showArtist()?'<span class="who">'+esc(t.r)+'</span>':'');
       setTimeout(function(){if(answered&&qi===myQ&&g===gameSeq&&!$('game').classList.contains('hidden'))next()},1000);
     }).catch(function(e){
@@ -611,20 +785,28 @@ function localAnswer(n,choice,secs){
 function next(){
   if(!answered)return;
   delete cache[questions[qi].p];current=null;stopEl();
-  qi++;if(qi<questions.length)showQuestion();else endGame();
+  qi++;if(qi>=NQ)return endGame();
+  if(questions[qi])showQuestion();else fetchQuestion();
+}
+// the server hands out one clip at a time: ask for the current one (after a lost reply)
+function fetchQuestion(){
+  var myQ=qi,g=gameSeq;answered=false;
+  $('qn').textContent=qi+1;$('feedback').innerHTML='';$('choices').innerHTML='';$('replay').disabled=true;$('status').innerHTML='<i>loading...</i>';
+  api('/api/next',{token:gameToken,n:qi}).then(function(q){if(myQ===qi&&g===gameSeq){questions[qi]=q;showQuestion()}})
+    .catch(function(e){if(myQ===qi&&g===gameSeq){report('answer',e);stuck('connection lost.',fetchQuestion)}});
 }
 
 function endGame(){
   finishChime();
   setTimeout(function(){if(!inGame())releaseAudio()},1600); // after the end phrase (iPhone mutes it once released)
   $('game').className='panel hidden';$('end').className='panel';
-  $('final').textContent=score;
-  var c=Math.round(correct*50/Math.max(1,results.length)),v=c>=45?'&#9733;&#9733;&#9733;&#9733;&#9733; Legend!':
-        c>=35?'&#9733;&#9733;&#9733;&#9733; Hardcore fan':
-        c>=25?'&#9733;&#9733;&#9733; True fan':
-        c>=15?'&#9733;&#9733; Not bad':
-        '&#9733; Keep listening...';
-  $('verdict').innerHTML='<b>'+correct+'/'+results.length+'</b> correct'+(CUSTOM?'':' &middot; '+v);
+  rankSeq++;
+  $('st_pts').firstChild.textContent=score;$('st_pts').classList.remove('hidden');
+  if(CUSTOM||OFFLINE||!gameToken)heroPoints();else hero('\u00a0','');
+  var v='<span id="stars">'+starsByCorrect()+'</span>';
+  $('verdict').innerHTML=CUSTOM?'':v;$('newbest').classList.add('hidden');
+  $('st_ok').textContent=correct+'/'+results.length;
+  $('st_time').textContent=(results.reduce(function(a,x){return a+x.s},0)/Math.max(1,results.length)).toFixed(1)+' s';
   ['rankline','share','boardsec'].forEach(function(id){$(id).classList.toggle('hidden',!!CUSTOM)});
   $('endmode').textContent=modeName();
   $('again').classList.toggle('hidden',isDay()); // one daily a day
@@ -632,17 +814,18 @@ function endGame(){
   $('boardsec').classList.toggle('hidden',isDay()); // daily: rank only, no named board
   $('boardtitle').textContent='all-time top 100 \u00b7 '+MODES[MODE];
   if(isDay())saveDay();
-  else{var best=parseInt(store(bestKey(MODE))||'0',10);if(score>best){store(bestKey(MODE),String(score));$('verdict').innerHTML+='<br><b class="n">new high score</b>'}}
-  myEntry=null;rankPct=null;$('savemsg').textContent='';$('rankline').textContent=OFFLINE?'not counted: the leaderboard is back in '+untilReset()+'.':'';$('savebtn').disabled=false;$('name').value=store('bt_name')||'';
-  $('save').className='hidden';
-  if(!isDay()){renderBoard($('endboard'),BOARD&&BOARD[MODE],null);loadBoard(function(){renderBoard($('endboard'),BOARD&&BOARD[MODE],myEntry)})}
+  else{var best=parseInt(store(bestKey(MODE))||'0',10);if(score>best){store(bestKey(MODE),String(score));$('newbest').classList.remove('hidden')}}
+  myEntry=null;rankPct=null;$('savemsg').textContent='';$('rankline').textContent=OFFLINE?'not counted: the leaderboard is back in '+untilReset()+'.':'';$('savebtn').disabled=false;$('name').value=store('bt_name')||'';$('cc').value=store('bt_cc')||'';$('code').value=store('bt_code')||'';
+  $('save').className='hidden';$('coderow').classList.add('hidden');$('place').classList.add('hidden');
+  if(!isDay()){renderBoard($('endboard'),BOARD&&BOARD[MODE],null,CLIPS[MODE]);loadBoard(function(){renderBoard($('endboard'),BOARD&&BOARD[MODE],myEntry,CLIPS[MODE])})}
   if(OFFLINE)$('boardsec').classList.add('hidden');else reportGame();
   $('sharebox').className='hidden';$('share').textContent='share my score';
   renderRecap();
 }
 function renderRecap(){
-  var h='<tr><th></th><th>#</th><th>clip</th><th>song</th><th>pts</th></tr>';
-  results.forEach(function(x,i){h+='<tr><td><button class="rp" data-i="'+i+'" title="replay the clip">&#9654;</button><button class="rp" data-i="'+i+'" data-long="1" title="clip + what comes after">&#9654;+</button></td><td>'+(i+1)+'</td><td>'+fmt(x.d)+'</td><td>'+esc(x.t.t)+(showArtist()?' <span class="who">'+esc(x.t.r)+'</span>':'')+'</td><td class="'+(x.ok?'y':'n')+'">'+(x.ok?'+'+x.p:'&#10008;')+'</td></tr>'});
+  var h='<tr><th class="num">#</th><th>song</th><th class="len">sec</th><th class="pts">pts</th><th class="pl">clip</th><th class="pl">more</th></tr>';
+  var btn=function(i,long,tip){return '<td class="pl"><button class="rp" data-i="'+i+'"'+(long?' data-long="1"':'')+' title="'+tip+'" aria-label="'+tip+'">&#9654;'+(long?'+':'')+'</button></td>'};
+  results.forEach(function(x,i){h+='<tr><td class="num">'+(i+1)+'</td><td>'+amLink(x.t)+(showArtist()?' <span class="who">'+esc(x.t.r)+'</span>':'')+'</td><td class="len">'+fmt(x.d).replace(' s','')+'</td><td class="pts '+(x.ok?'y':'n')+'">'+(x.ok?'+'+x.p:'&#10008;')+'</td>'+btn(i,0,'replay the clip')+btn(i,1,'the clip + what comes after')+'</tr>'});
   $('recap').innerHTML=h;liveSrc=null;
   [].forEach.call($('recap').querySelectorAll('.rp'),function(b){b.onclick=function(){replayClip(+b.getAttribute('data-i'),b,!!b.getAttribute('data-long'))}});
 }
@@ -654,7 +837,7 @@ function doneToday(){try{var x=JSON.parse(store('bt_day')||'null');return x&&x.d
 function showDaily(){
   var x=doneToday(),b=$('daily');$('daynum').textContent='#'+dayNum(todayUTC());
   b.classList.toggle('done',!!x);
-  if(!x){$('dayinfo').textContent='10 clips from the albums, the same for everyone. a new one every day.';return}
+  if(!x){$('dayinfo').textContent='10 clips, the same for everyone. a new one every day.';return}
   var ms=Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),new Date().getUTCDate()+1)-Date.now(),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60;
   $('dayinfo').textContent='done: '+x.c+'/'+x.n+' \u00b7 '+x.s+' pts \u00b7 next one in '+(h?h+' h ':'')+m+' min';
 }
@@ -692,9 +875,15 @@ $('daily').onclick=function(){if(!doneToday())startGame('day',null)};
 })();
 $('again').onclick=function(){startGame()};
 $('menu').onclick=function(){stopRecap();toHome()};
+// leave a game in progress
+$('quitbtn').onclick=function(){if(qi>0&&!confirm('quit this game?'))return;gameSeq++;fails=0;stopRecap();toHome()};
 $('savebtn').onclick=saveScore;
-$('hofmore').onclick=function(){hofFull=true;renderHof()};
-$('hof10').onclick=function(){hofFull=false;renderHof();$('hof').scrollIntoView({block:'nearest'})};
+$('hofmore').onclick=function(){hofFull=!hofFull;renderHof();if(!hofFull)$('hof').scrollIntoView({block:'nearest'})};
+// day / night button: shows what a tap switches to
+function drawTheme(){$('theme').innerHTML=DARK?'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M13 3l-1 1M4 12l-1 1"/></svg>':'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg>';
+  $('theme').setAttribute('aria-label','switch to '+(DARK?'day':'night')+' mode');$('theme').title='switch to '+(DARK?'day':'night')+' mode'}
+drawTheme();
+$('theme').onclick=function(){setNight(!DARK);store('bt_theme',DARK?'night':'day');drawTheme()};
 $('share').onclick=shareScore;
 $('name').addEventListener('keydown',function(e){if(e.key==='Enter')saveScore()});
 $('replay').onclick=function(){unlockAudio();play()};
